@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETRIS — Neon Arcade</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <canvas id="bg" aria-hidden="true"></canvas>
+
+  <div id="app">
+    <main id="stage">
+      <aside class="panel panel-left" aria-label="Hold and statistics">
+        <section class="hud-box">
+          <h2>Hold</h2>
+          <canvas id="hold" aria-label="Held piece"></canvas>
+        </section>
+        <section class="hud-box stats">
+          <h2>Stats</h2>
+          <dl>
+            <div><dt>Time</dt><dd id="hud-time">0:00</dd></div>
+            <div><dt>Lines</dt><dd id="hud-lines">0</dd></div>
+            <div><dt>Level</dt><dd id="hud-level">1</dd></div>
+            <div><dt>PPS</dt><dd id="hud-pps">0.00</dd></div>
+            <div><dt>Attack</dt><dd id="hud-attack">0</dd></div>
+          </dl>
+        </section>
+        <div class="badges">
+          <span id="hud-b2b" class="badge badge-b2b" hidden></span>
+          <span id="hud-combo" class="badge badge-combo" hidden></span>
+        </div>
+      </aside>
+
+      <div id="well">
+        <div id="well-inner">
+          <canvas id="board" aria-label="Playfield"></canvas>
+          <canvas id="fx" aria-hidden="true"></canvas>
+          <div id="toasts" aria-hidden="true"></div>
+          <div id="banner" class="banner" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <aside class="panel panel-right" aria-label="Score and next pieces">
+        <section class="hud-box score-box">
+          <h2>Score</h2>
+          <div id="hud-score" class="score">0</div>
+          <div class="best"><span>Best</span><span id="hud-highscore">0</span></div>
+        </section>
+        <section class="hud-box next-box">
+          <h2>Next</h2>
+          <canvas id="next" aria-label="Upcoming pieces"></canvas>
+        </section>
+        <span id="hud-muted" class="badge badge-muted" hidden>MUTED</span>
+      </aside>
+
+      <!-- Future multiplayer: opponents' mini-boards mount here. -->
+      <div id="opponents" hidden></div>
+    </main>
+  </div>
+
+  <!-- Overlay screens -->
+  <div id="screen-menu" class="screen active">
+    <div class="screen-panel menu-panel">
+      <h1 class="title">TETRIS</h1>
+      <p class="subtitle">NEON ARCADE</p>
+      <p class="menu-best">Best <strong id="menu-highscore">0</strong></p>
+      <div class="menu-actions">
+        <button id="btn-start" class="btn btn-primary">Start Game</button>
+        <button id="btn-settings" class="btn">Settings</button>
+      </div>
+      <details class="controls">
+        <summary>Controls</summary>
+        <div class="controls-grid">
+          <span><kbd>←</kbd><kbd>→</kbd></span><span>Move</span>
+          <span><kbd>↓</kbd></span><span>Soft drop</span>
+          <span><kbd>Space</kbd></span><span>Hard drop</span>
+          <span><kbd>Z</kbd> / <kbd>X</kbd>&hairsp;/&hairsp;<kbd>↑</kbd></span><span>Rotate</span>
+          <span><kbd>A</kbd></span><span>Rotate 180°</span>
+          <span><kbd>C</kbd> / <kbd>Shift</kbd></span><span>Hold</span>
+          <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause</span>
+          <span><kbd>M</kbd></span><span>Mute</span>
+          <span><kbd>R</kbd></span><span>Restart</span>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div id="screen-pause" class="screen">
+    <div class="screen-panel">
+      <h2 class="screen-title">Paused</h2>
+      <div class="menu-actions">
+        <button id="btn-resume" class="btn btn-primary">Resume</button>
+        <button id="btn-pause-settings" class="btn">Settings</button>
+        <button id="btn-quit" class="btn">Quit to Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-gameover" class="screen">
+    <div class="screen-panel">
+      <h2 class="screen-title danger">Game Over</h2>
+      <p id="go-newbest" class="newbest" hidden>★ NEW BEST ★</p>
+      <div class="go-grid">
+        <div><span class="go-label">Score</span><span id="go-score" class="go-value big">0</span></div>
+        <div><span class="go-label">Time</span><span id="go-time" class="go-value">0:00</span></div>
+        <div><span class="go-label">Lines</span><span id="go-lines" class="go-value">0</span></div>
+        <div><span class="go-label">Level</span><span id="go-level" class="go-value">1</span></div>
+        <div><span class="go-label">Pieces</span><span id="go-pieces" class="go-value">0</span></div>
+        <div><span class="go-label">Tetrises</span><span id="go-tetrises" class="go-value">0</span></div>
+        <div><span class="go-label">T-Spins</span><span id="go-tspins" class="go-value">0</span></div>
+        <div><span class="go-label">Max Combo</span><span id="go-maxcombo" class="go-value">0</span></div>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-again" class="btn btn-primary">Play Again</button>
+        <button id="btn-gomenu" class="btn">Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-settings" class="screen">
+    <div class="screen-panel">
+      <h2 class="screen-title">Settings</h2>
+      <div class="settings-rows">
+        <label class="setting"><span>Theme</span>
+          <select id="set-theme"></select>
+        </label>
+        <label class="setting"><span>Block style</span>
+          <select id="set-blockstyle"></select>
+        </label>
+        <label class="setting"><span>Ghost piece</span>
+          <input type="checkbox" id="set-ghost" checked />
+        </label>
+        <label class="setting"><span>Full effects</span>
+          <input type="checkbox" id="set-effects" checked />
+        </label>
+        <label class="setting"><span>Music</span>
+          <input type="checkbox" id="set-music" checked />
+        </label>
+        <label class="setting"><span>Master volume</span>
+          <input type="range" id="set-master" min="0" max="100" value="80" />
+        </label>
+        <label class="setting"><span>SFX volume</span>
+          <input type="range" id="set-sfx" min="0" max="100" value="90" />
+        </label>
+        <label class="setting"><span>Music volume</span>
+          <input type="range" id="set-musicvol" min="0" max="100" value="50" />
+        </label>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-settings-back" class="btn btn-primary">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-countdown" class="screen countdown">
+    <div class="countdown-num" aria-live="assertive">3</div>
+  </div>
+
+  <!-- Core (deterministic sim — no DOM) -->
+  <script src="src/core/constants.js"></script>
+  <script src="src/core/rng.js"></script>
+  <script src="src/core/events.js"></script>
+  <script src="src/core/board.js"></script>
+  <script src="src/core/game.js"></script>
+  <!-- Engine -->
+  <script src="src/engine/loop.js"></script>
+  <script src="src/engine/input.js"></script>
+  <script src="src/engine/assets.js"></script>
+  <script src="src/engine/audio.js"></script>
+  <!-- Rendering -->
+  <script src="src/render/themes.js"></script>
+  <script src="src/render/blockstyles.js"></script>
+  <script src="src/render/fx.js"></script>
+  <script src="src/render/renderer.js"></script>
+  <!-- UI -->
+  <script src="src/ui/hud.js"></script>
+  <script src="src/ui/screens.js"></script>
+  <!-- Networking scaffold (inactive in single player) -->
+  <script src="src/net/protocol.js"></script>
+  <script src="src/net/adapter.js"></script>
+  <!-- User assets (optional overrides) -->
+  <script src="assets/manifest.js"></script>
+  <!-- Bootstrap -->
+  <script src="src/main.js"></script>
+</body>
+</html>

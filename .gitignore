@@ -1,0 +1,14 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Logs & temp
+*.log
+tmp/
+.impeccable/
+
+# Dependencies (none today — the game is dependency-free by design)
+node_modules/
