@@ -59,12 +59,22 @@
   }
 
   // --- Block sprites --------------------------------------------------------
-  function blockSprite(type, size, glow) {
-    const key = `${styleId}|${type}|${size}|${glow ? 1 : 0}`;
+  /* Cells are pre-baked into padded sprites so the expensive parts — glow,
+   * cast shadow, grain, gradients — are paid once per (style, piece, size)
+   * instead of once per cell per frame.
+   *
+   * variant: 'stack' (settled, soft cast shadow, no glow)
+   *          'active' (falling, glow + stronger shadow)
+   *          'flat'   (previews: no glow, no shadow) */
+  function blockSprite(type, size, variant) {
+    const key = `${styleId}|${type}|${size}|${variant}`;
     let sprite = spriteCache.get(key);
     if (sprite) return sprite;
 
-    const pad = glow ? Math.ceil(size * 0.7) : 2;
+    const glow = variant === 'active';
+    const shadow = variant !== 'flat';
+    const pad = Math.ceil(size * (glow ? 0.75 : shadow ? 0.42 : 0.06)) + 2;
+
     const c = document.createElement('canvas');
     c.width = (size + pad * 2) * dpr;
     c.height = (size + pad * 2) * dpr;
@@ -74,6 +84,49 @@
     const color = theme.pieces[type] || theme.pieces.G;
     const skinImg = T.Assets.skinBlock(theme.id, type) || T.Assets.skinBlock('default', type);
     const style = skinImg ? T.BlockStyles.get('sprite') : T.BlockStyles.get(styleId);
+
+    // Cast shadow first, offset down-right from the top-left key light. Drawn
+    // as a blurred silhouette of the block itself so it matches its shape.
+    if (shadow) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+      ctx.shadowBlur = size * 0.3;
+      ctx.shadowOffsetX = size * 0.055;
+      ctx.shadowOffsetY = size * 0.1;
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#000';
+      const inset = size * 0.08;
+      const r = Math.max(2, size * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(pad + inset + r, pad + inset);
+      ctx.arcTo(pad + size - inset, pad + inset, pad + size - inset, pad + size - inset, r);
+      ctx.arcTo(pad + size - inset, pad + size - inset, pad + inset, pad + size - inset, r);
+      ctx.arcTo(pad + inset, pad + size - inset, pad + inset, pad + inset, r);
+      ctx.arcTo(pad + inset, pad + inset, pad + size - inset, pad + inset, r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Neon bloom for the piece in play.
+    if (glow) {
+      ctx.save();
+      ctx.shadowColor = css()(color, 8, 0.95);
+      ctx.shadowBlur = size * 0.6;
+      ctx.fillStyle = css()(color, 0);
+      const r = Math.max(2, size * 0.18);
+      const gx = pad + size * 0.08, gs = size * 0.84;
+      ctx.beginPath();
+      ctx.moveTo(gx + r, pad + size * 0.08);
+      ctx.arcTo(gx + gs, pad + size * 0.08, gx + gs, pad + size * 0.08 + gs, r);
+      ctx.arcTo(gx + gs, pad + size * 0.08 + gs, gx, pad + size * 0.08 + gs, r);
+      ctx.arcTo(gx, pad + size * 0.08 + gs, gx, pad + size * 0.08, r);
+      ctx.arcTo(gx, pad + size * 0.08, gx + gs, pad + size * 0.08, r);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     style.draw(ctx, pad, pad, size, color, { glow, img: skinImg });
 
     sprite = { canvas: c, pad };
@@ -81,9 +134,25 @@
     return sprite;
   }
 
-  function drawCell(ctx, type, px, py, glow) {
-    const s = blockSprite(type, cell, glow);
+  function drawCell(ctx, type, px, py, variant) {
+    const s = blockSprite(type, cell, variant || 'stack');
     ctx.drawImage(s.canvas, px - s.pad, py - s.pad, cell + s.pad * 2, cell + s.pad * 2);
+  }
+
+  function easeOutCubic(t) {
+    const k = Math.max(0, Math.min(1, t));
+    return 1 - Math.pow(1 - k, 3);
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
   }
 
   // --- Public API -----------------------------------------------------------
@@ -185,9 +254,16 @@
       const st = game.state;
       ctx.clearRect(0, 0, w, h);
 
-      // Well interior + grid.
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+      // Well interior: a soft vertical gradient (lighter at the top, where the
+      // key light is) rather than a flat wash, plus an inner top shadow so the
+      // playfield reads as a recess rather than a sticker.
+      const floor = ctx.createLinearGradient(0, 0, 0, h);
+      floor.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+      floor.addColorStop(0.55, 'rgba(0, 0, 0, 0.46)');
+      floor.addColorStop(1, 'rgba(0, 0, 0, 0.58)');
+      ctx.fillStyle = floor;
       ctx.fillRect(0, 0, w, h);
+
       ctx.strokeStyle = theme.ui['--well-line'];
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -201,66 +277,120 @@
       }
       ctx.stroke();
 
-      // Locked stack (with clearing-rows dissolve).
+      const lip = ctx.createLinearGradient(0, 0, 0, cell * 1.1);
+      lip.addColorStop(0, 'rgba(0, 0, 0, 0.5)');
+      lip.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = lip;
+      ctx.fillRect(0, 0, w, cell * 1.1);
+
+      // Locked stack. During a clear, rows flash then collapse: every row
+      // above a cleared line slides down by the number of lines below it,
+      // eased, so the stack settles instead of teleporting.
       const clearing = st.phase === 'clearing';
       const p = clearing ? 1 - st.clearTimer / st.clearTotal : 0;
+      const FLASH_END = 0.42;                 // flash, then collapse
+      const collapse = clearing && p > FLASH_END
+        ? easeOutCubic((p - FLASH_END) / (1 - FLASH_END))
+        : 0;
+
       for (let my = HIDDEN_ROWS; my < K().ROWS; my++) {
-        const sy = (my - HIDDEN_ROWS) * cell;
         const isClearing = clearing && st.clearingRows.includes(my);
+        let sy = (my - HIDDEN_ROWS) * cell;
+
+        if (clearing && !isClearing) {
+          // How many cleared rows sit below this one?
+          let below = 0;
+          for (const r of st.clearingRows) if (r > my) below++;
+          sy += below * cell * collapse;
+        }
+
         for (let mx = 0; mx < COLS; mx++) {
           const t = st.matrix[my][mx];
           if (!t) continue;
+
           if (isClearing) {
             ctx.save();
-            if (p < 0.35) {
-              drawCell(ctx, t, mx * cell, sy, true);
-              ctx.globalAlpha = (p / 0.35) * 0.85;
+            if (p < FLASH_END) {
+              // Bloom to white, then the row squashes vertically as it goes.
+              drawCell(ctx, t, mx * cell, sy, 'active');
+              ctx.globalAlpha = Math.min(1, (p / FLASH_END) * 1.1);
               ctx.fillStyle = '#fff';
-              ctx.fillRect(mx * cell, sy, cell, cell);
+              roundRect(ctx, mx * cell + 2, sy + 2, cell - 4, cell - 4, cell * 0.16);
+              ctx.fill();
             } else {
-              const fade = 1 - (p - 0.35) / 0.65;
-              ctx.globalAlpha = fade;
-              drawCell(ctx, t, mx * cell, sy, true);
-              ctx.globalAlpha = fade * 0.5;
+              const k = (p - FLASH_END) / (1 - FLASH_END);
+              const squash = 1 - easeOutCubic(k);
+              const ch = cell * squash;
+              ctx.globalAlpha = squash;
               ctx.fillStyle = '#fff';
-              ctx.fillRect(mx * cell, sy, cell, cell);
+              ctx.fillRect(mx * cell + 1, sy + (cell - ch) / 2, cell - 2, ch);
             }
             ctx.restore();
           } else {
-            drawCell(ctx, t, mx * cell, sy, false);
+            drawCell(ctx, t, mx * cell, sy, 'stack');
           }
         }
       }
 
-      // Ghost piece (outline, never solid).
+      // --- Active piece: sub-cell interpolation ------------------------------
       const act = st.active;
+      const view = game.view;
+      // Fractional row offset so the piece glides between cells rather than
+      // stepping. Render-only: the simulation stays integer-celled.
+      const drop = view ? view.dropProgress() : 0;
+      const grounded = view ? view.isGrounded() : false;
+
+      // Speed-reactive vibration: the faster it falls, the more the piece
+      // trembles. Amplitude is capped well under a pixel-per-frame so it
+      // reads as energy, not as jitter.
+      let vibX = 0, vibY = 0;
+      if (act && !grounded && view) {
+        const speed = view.fallSpeed();               // rows per frame
+        const intensity = Math.min(speed / 0.34, 1);  // soft drop ≈ full
+        if (intensity > 0.06 && !T.Fx.reduced) {
+          const amp = intensity * cell * 0.035;
+          const t = performance.now() / 1000;
+          vibX = Math.sin(t * 62) * amp;
+          vibY = Math.sin(t * 83 + 1.7) * amp * 0.6;
+        }
+      }
+
+      // Ghost piece (outline, never solid) — sits on the true landing row.
       if (act && showGhost && st.phase === 'falling') {
         const gy = game.ghostY();
         if (gy !== null && gy !== act.y) {
           const cells = game.cellsOf(act.type, act.rot);
           const color = theme.pieces[act.type];
           ctx.save();
-          ctx.strokeStyle = css()(color, 8, 0.55);
-          ctx.fillStyle = css()(color, 0, 0.08);
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = css()(color, 10, 0.5);
+          ctx.fillStyle = css()(color, 0, 0.07);
+          ctx.lineWidth = Math.max(1.5, cell * 0.055);
+          ctx.setLineDash([cell * 0.28, cell * 0.16]);
+          ctx.lineDashOffset = -performance.now() / 90;   // slow crawl
           for (const [cx, cy] of cells) {
             const sx = (act.x + cx) * cell;
             const sy = (gy + cy - HIDDEN_ROWS) * cell;
             if (sy + cell <= 0) continue;
-            ctx.fillRect(sx + 2, sy + 2, cell - 4, cell - 4);
-            ctx.strokeRect(sx + 2, sy + 2, cell - 4, cell - 4);
+            const inset = cell * 0.1;
+            roundRect(ctx, sx + inset, sy + inset, cell - inset * 2, cell - inset * 2, cell * 0.16);
+            ctx.fill();
+            ctx.stroke();
           }
           ctx.restore();
         }
       }
 
-      // Active piece.
+      // Active piece, drawn at its interpolated position.
       if (act && st.phase === 'falling') {
         const cells = game.cellsOf(act.type, act.rot);
+        // A grounded piece eases down a hair as the lock delay runs out —
+        // it reads as the piece settling under its own weight.
+        const settle = grounded && view ? view.lockProgress() * cell * 0.06 : 0;
+        const offsetY = (grounded ? settle : drop * cell) + vibY;
         for (const [cx, cy] of cells) {
-          const sy = (act.y + cy - HIDDEN_ROWS) * cell;
-          if (sy + cell <= 0) continue;
-          drawCell(ctx, act.type, (act.x + cx) * cell, sy, true);
+          const sy = (act.y + cy - HIDDEN_ROWS) * cell + offsetY;
+          if (sy + cell <= -cell) continue;
+          drawCell(ctx, act.type, (act.x + cx) * cell + vibX, sy, 'active');
         }
       }
 

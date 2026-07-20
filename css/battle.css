@@ -16,10 +16,10 @@
 }
 
 .shop-head h2 {
-  font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-family: var(--font-ui);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -29,9 +29,10 @@
   align-items: baseline;
   gap: 3px;
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 1.15rem;
+  font-weight: 800;
+  font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
   color: var(--primary);
   transition: text-shadow 0.3s var(--ease);
 }
@@ -75,23 +76,29 @@
   padding: 8px 10px;
   text-align: left;
   background: color-mix(in oklab, var(--surface) 86%, transparent);
-  border: 1px solid color-mix(in oklab, var(--ink) 9%, transparent);
-  border-radius: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   color: var(--muted);
   cursor: pointer;
   overflow: hidden;
   font-family: var(--font-ui);
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease),
-              color 0.15s var(--ease), transform 0.1s var(--ease);
+              color 0.15s var(--ease), transform 0.12s var(--ease-spring),
+              box-shadow 0.15s var(--ease);
 }
 
 /* Affordability is the primary signal: dim when you can't buy it. */
-.shop-item.affordable { color: var(--ink); }
+.shop-item.affordable { color: var(--ink); box-shadow: var(--shadow-1); }
 .shop-item.affordable:hover {
   background: var(--surface-2);
   border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2), 0 0 16px color-mix(in oklab, var(--primary) 14%, transparent);
 }
-.shop-item:active { transform: translateY(1px); }
+.shop-item.cat-attack.affordable:hover {
+  box-shadow: var(--shadow-2), 0 0 16px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+.shop-item:active { transform: translateY(0) scale(0.99); }
 .shop-item:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .shop-item.cooling, .shop-item.owned { opacity: 0.5; cursor: not-allowed; }
 
@@ -191,14 +198,23 @@
   flex-direction: column;
   gap: 4px;
   padding: 7px;
-  background: color-mix(in oklab, var(--surface) 84%, transparent);
-  border: 1px solid color-mix(in oklab, var(--ink) 9%, transparent);
-  border-radius: 9px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, var(--surface-2) 45%, transparent),
+      color-mix(in oklab, var(--surface) 82%, transparent));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   font-family: var(--font-ui);
-  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), opacity 0.3s var(--ease);
+  box-shadow: var(--shadow-1);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease),
+              transform 0.14s var(--ease-spring), opacity 0.3s var(--ease);
 }
-.opp-card:hover { border-color: color-mix(in oklab, var(--accent) 45%, transparent); }
+.opp-card:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, transparent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
 .opp-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .opp-card.targeted {

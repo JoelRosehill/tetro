@@ -8,6 +8,7 @@
 
   const particles = [];
   const trails = [];
+  const rings = [];       // expanding impact rings on lock / landing
   let shakeAmp = 0;
   let shakeT = 0;
   let flash = null;       // { color, alpha, decay }
@@ -71,6 +72,12 @@
       trails.push({ x: colX, w: widthPx, fromY, toY, life: 1, color });
     },
 
+    /* A soft shockwave where a piece settles — sells the weight of the drop. */
+    ring(x, y, color, strength = 1) {
+      if (reduced) return;
+      rings.push({ x, y, life: 1, decay: 3.2, color, max: 34 * strength, w: 2.5 * strength });
+    },
+
     update(dt) {
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
@@ -93,6 +100,10 @@
       if (flash) {
         flash.alpha -= flash.decay * dt * flash.alpha;
         if (flash.alpha < 0.01) flash = null;
+      }
+      for (let i = rings.length - 1; i >= 0; i--) {
+        rings[i].life -= rings[i].decay * dt;
+        if (rings[i].life <= 0) rings.splice(i, 1);
       }
     },
 
@@ -118,6 +129,23 @@
         }
       }
 
+      if (rings.length) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const r of rings) {
+          const e = 1 - Math.pow(r.life, 2);        // ease outward
+          const rad = r.max * e;
+          ctx.globalAlpha = Math.max(0, r.life * 0.6);
+          ctx.strokeStyle = css()(r.color, 14);
+          ctx.lineWidth = r.w * r.life;
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
       if (particles.length) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -125,7 +153,10 @@
           ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
           ctx.fillStyle = css()(p.color, 12);
           const s = p.size * (0.5 + p.life * 0.5);
-          ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+          // Round particles read softer than hard squares.
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, s / 2, 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.restore();
         ctx.globalAlpha = 1;
@@ -142,6 +173,7 @@
     clear() {
       particles.length = 0;
       trails.length = 0;
+      rings.length = 0;
       shakeAmp = 0;
       flash = null;
     },

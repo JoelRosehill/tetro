@@ -46,6 +46,7 @@
         step: game.step,
         snapshot: game.snapshot,
         ghostY: game.ghostY,
+        view: game.view,
         cellsOf: game.cellsOf,
         scheduleEffect: game.scheduleEffect,
         moveLeft() { if (game.moveLeft()) { stamp(P.ACTION.LEFT); return true; } stamp(P.ACTION.LEFT); return false; },

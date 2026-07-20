@@ -174,15 +174,27 @@
         const c = R.cellCenter(+bx, cols[bx]);
         T.Fx.trail(c.x - R.cell / 2 + 2, R.cell - 4, Math.max(0, c.y - R.cell * (3 + e.dist * 0.35)), c.y + R.cell / 2, color);
       }
+      // Impact rings + dust along the bottom edge of the landed piece.
+      for (const bx in cols) {
+        const c = R.cellCenter(+bx, cols[bx]);
+        T.Fx.ring(c.x, c.y + R.cell * 0.4, color, 1 + Math.min(e.dist * 0.05, 1));
+      }
       for (const [cx, cy] of cells) {
         const c = R.cellCenter(e.x + cx, e.y + cy);
         T.Fx.burst(c.x, c.y + R.cell * 0.3, color, { count: 3, speed: 130, up: true, size: 3, lifeSec: 0.35, gravity: 500 });
       }
     });
 
-    ev.on('lock', () => {
-      if (skipLockSfx) skipLockSfx = false;
-      else T.Audio.play('lock');
+    ev.on('lock', (e) => {
+      if (skipLockSfx) { skipLockSfx = false; return; }
+      T.Audio.play('lock');
+      // A soft settle ring on a normal (non-hard-drop) lock.
+      if (e && e.cells && e.cells.length) {
+        let cx = 0, cy = 0;
+        for (const [x, y] of e.cells) { cx += x; cy += y; }
+        const c = R.cellCenter(cx / e.cells.length, cy / e.cells.length);
+        T.Fx.ring(c.x, c.y, R.theme.pieces[e.type] || R.theme.pieces.G, 0.7);
+      }
     });
 
     ev.on('clear', (e) => {

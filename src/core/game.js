@@ -490,8 +490,29 @@
       };
     }
 
+    /* --- Render-only views -------------------------------------------------
+     * These READ transient state and never mutate it, so they cannot affect
+     * determinism. The renderer uses them to draw between grid cells; the
+     * simulation itself remains strictly integer-celled. */
+    const view = {
+      /* Fractional progress toward the next row, 0..1 — lets the renderer
+       * glide the active piece instead of snapping it row to row. */
+      dropProgress: () => (state.phase === 'falling' && !grounded() ? Math.min(gravityAcc, 1) : 0),
+      /* 0..1 how far into the lock delay a grounded piece is. */
+      lockProgress: () => (grounded() ? Math.min(lockTimer / K.LOCK_DELAY_FRAMES, 1) : 0),
+      isGrounded: () => grounded(),
+      isSoftDropping: () => softDropping,
+      /* Rows per frame after effects — drives speed-reactive motion. */
+      fallSpeed: () => {
+        let r = 1 / (K.gravitySeconds(state.level) * K.FPS);
+        const damp = effectActive('gravity_scale');
+        if (damp) r *= damp.data.scale;
+        return softDropping ? Math.max(r * K.SOFT_DROP_FACTOR, 0.34) : r;
+      },
+    };
+
     return {
-      state, events, step, snapshot, ghostY,
+      state, events, step, snapshot, ghostY, view,
       moveLeft: () => move(-1),
       moveRight: () => move(1),
       rotate, softDrop, hardDrop, holdPiece, receiveGarbage,
