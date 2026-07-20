@@ -12,3 +12,7 @@ tmp/
 
 # Dependencies (none today — the game is dependency-free by design)
 node_modules/
+
+# Raw AI-export source images — keep the processed assets, not the big originals
+assets/**/ChatGPT Image*.png
+assets/**/DALL*.png

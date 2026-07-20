@@ -24,6 +24,7 @@
   let blobs = [];
   let cityBuffer = null;      // pre-rendered pixel skyline
   let cityWindows = [];       // windows eligible to twinkle
+  let cityClouds = [];        // drifting foreground clouds (uses sprite.cloud)
   let cityW = 0, cityH = 0;
 
   // Small deterministic PRNG so the skyline is stable across frames/resizes.
@@ -116,6 +117,21 @@
       }
     }
     cityBuffer = buf;
+
+    // Drifting clouds live in the upper sky band (positions are fractions of
+    // the viewport, so they survive a resize). Drawn live in drawCity from the
+    // sprite.cloud asset — no cloud image, no clouds.
+    const rc = mulberry(0x5c10d5);
+    cityClouds = [];
+    for (let i = 0; i < 3; i++) {
+      cityClouds.push({
+        x0: rc(),                        // start position, 0..1 of the loop span
+        y: 0.05 + rc() * 0.28,           // top sky band
+        scale: 0.55 + rc() * 0.55,       // relative width
+        speed: 5 + rc() * 12,            // px/sec drift
+        alpha: 0.5 + rc() * 0.4,         // fainter = further away
+      });
+    }
   }
 
   function makeStars() {
@@ -367,6 +383,20 @@
 
       if (!cityBuffer || cityW !== w || cityH !== h) makeCity(w, h);
       ctx.drawImage(cityBuffer, 0, 0, w, h);
+
+      // Drifting clouds across the upper sky (skipped if the asset is absent).
+      const cloud = T.Assets.image('sprite.cloud');
+      if (cloud) {
+        for (const c of cityClouds) {
+          const cw = w * 0.3 * c.scale;
+          const ch = cw * (cloud.height / cloud.width);
+          const span = w + cw;                       // wrap off-screen → off-screen
+          const x = ((c.x0 * span + timeSec * c.speed) % span) - cw;
+          ctx.globalAlpha = c.alpha;
+          ctx.drawImage(cloud, x, c.y * h, cw, ch);
+        }
+        ctx.globalAlpha = 1;
+      }
 
       // Twinkle: overpaint a handful of near-windows on a slow cycle.
       for (let i = 0; i < cityWindows.length; i++) {

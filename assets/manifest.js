@@ -71,7 +71,10 @@
  * ========================================================================== */
 
 globalThis.TETRIS_ASSETS = {
-  images: {},
+  images: {
+    // Drifting cloud sprite for the Retro theme's night sky (transparent PNG).
+    'sprite.cloud': 'assets/bg/cloud.png',
+  },
   skins: {},
   audio: {},
   music: null,
