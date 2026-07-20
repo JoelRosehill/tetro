@@ -70,15 +70,26 @@
     }
     ctx.globalAlpha = 1;
 
-    // Moon, upper-right.
+    // Moon, upper-right. Uses the sprite.moon image when present (a soft glow
+    // behind it), else falls back to a procedural crescent.
     if (bg.moon) {
-      const mx = w * 0.8, my = h * 0.2, mr = Math.max(16, h * 0.05);
-      ctx.fillStyle = 'rgba(255,250,220,0.16)';
-      ctx.beginPath(); ctx.arc(mx, my, mr * 1.7, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fdf6d8';
-      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = sky;                       // crescent bite
-      ctx.beginPath(); ctx.arc(mx + mr * 0.5, my - mr * 0.35, mr * 0.92, 0, Math.PI * 2); ctx.fill();
+      const moonImg = T.Assets.image('sprite.moon');
+      const mx = w * 0.8, my = h * 0.19;
+      const md = Math.max(64, h * 0.15);          // diameter
+      const glow = ctx.createRadialGradient(mx, my, md * 0.18, mx, my, md * 0.95);
+      glow.addColorStop(0, 'rgba(255,250,220,0.22)');
+      glow.addColorStop(1, 'rgba(255,250,220,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(mx, my, md * 0.95, 0, Math.PI * 2); ctx.fill();
+      if (moonImg) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(moonImg, mx - md / 2, my - md / 2, md, md * (moonImg.height / moonImg.width));
+      } else {
+        ctx.fillStyle = '#fdf6d8';
+        ctx.beginPath(); ctx.arc(mx, my, md / 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = sky;                     // crescent bite
+        ctx.beginPath(); ctx.arc(mx + md * 0.25, my - md * 0.18, md * 0.46, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     // Skyscrapers: if the floor + roof sprites are loaded, the skyline is built

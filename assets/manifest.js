@@ -79,6 +79,8 @@ globalThis.TETRIS_ASSETS = {
     // Retro city builds its skyline from these instead of the procedural one.
     'sprite.floor': 'assets/bg/skyscraper-floor.png',
     'sprite.roof': 'assets/bg/skyscraper-roof.png',
+    // Full-moon sprite for the Retro sky (replaces the procedural moon).
+    'sprite.moon': 'assets/bg/moon.png',
   },
   skins: {},
   audio: {},

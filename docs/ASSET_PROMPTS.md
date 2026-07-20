@@ -78,32 +78,64 @@ and drifts across the Retro sky automatically.
 
 ---
 
-## Template B — the full 7-piece block set on one sheet (locks a consistent style)
+## Template B — edge tiles (build ANY shape from 1×1 bricks)
+
+Don't draw the 7 tetrominoes as finished shapes. Instead draw a small set of
+**1×1 tiles that differ only by which sides have an outer border**. For any
+shape, the game looks at each cell, checks which of its 4 neighbours belong to
+the same shape, and picks the tile whose borders fall on the *open* sides —
+rotating it as needed. From this one set it can render the 7 standard pieces
+**and** any random shape (the future "random-shape" attack) with clean,
+connected outlines.
+
+A cell has 4 sides; each side is either an outer border (no neighbour) or a
+seam (neighbour present). That gives **six tiles** — the code rotates each to
+cover every combination:
+
+| Tile | Borders | A cell uses it when it has… |
+|---|---|---|
+| `center`   | 0 (none)          | neighbours on all four sides (interior) |
+| `tee`      | 1 side            | neighbours on three sides |
+| `straight` | 2 opposite sides  | neighbours on two opposite sides (line middle) |
+| `corner`   | 2 adjacent sides  | neighbours on two adjacent sides (an L bend) |
+| `end`      | 3 sides           | exactly one neighbour (a shape's tip) |
+| `single`   | 4 sides           | no neighbours (a lone 1×1 block) |
+
+> The two-border case genuinely needs **both** `straight` and `corner` — they
+> aren't rotations of each other, and skipping one makes L-bends or lines look
+> broken.
+
+Generate them **greyscale/neutral**, not coloured: the game tints each shape to
+its colour in code, so one tile set covers every colour (same trick the
+skyscrapers use).
+
+Prompt (one labelled sheet keeps them consistent):
 
 ```
-Pixel art sprite sheet of the 7 Tetris block tiles, arranged in a single
-horizontal row, evenly spaced, on a transparent background.
-Each tile is one square block cell in this order and color:
-1) I — cyan
-2) O — yellow
-3) T — purple
-4) S — green
-5) Z — red
-6) J — blue
-7) L — orange
-Style: Japanese retro game pixel art, Super Famicom / PC-98 era arcade look,
-identical shape and shading on every tile — only the hue changes. Hard-edged
-pixels, NO anti-aliasing, NO blur.
-Shading: light from the top-left — lighter top/left edge, darker bottom/right
-edge, flat center (chunky bevel).
-Background: fully transparent. Even spacing between tiles.
-Do NOT include: text, labels, numbers, outlines around the whole sheet,
-drop shadows.
+Pixel art tile set for a block-stacking game: 6 identical square block faces
+in a horizontal row on a fully transparent background. Every tile is the SAME
+neutral light-grey block face; they differ ONLY by where a clean 2-pixel
+darker border is drawn:
+1) NO border on any side (plain face)
+2) border on the TOP side only
+3) border on LEFT and RIGHT sides only (open top and bottom)
+4) border on TOP and LEFT sides only (open bottom and right)
+5) border on TOP, LEFT and RIGHT sides (open bottom only)
+6) border on ALL FOUR sides
+Style: Japanese retro game pixel art, Super Famicom era. Soft top-left
+highlight, bottom-right shade on the face. Hard-edged pixels, NO anti-aliasing,
+NO blur, NO coloured hue (keep it grey). Even spacing, transparent background,
+no text or labels.
 ```
 
-Generate at **1536×1024**, then slice into 7 squares and downscale each to
-32×32. Doing all seven in one image keeps them a matching set; a garbage block
-`G` (grey) can be a quick eighth in the same style.
+Tiles 1–6 map to `center, tee, straight, corner, end, single`.
+
+Generate at **1536×1024**, slice into 6 squares, downscale each to 32×32.
+When you have them, they go in the manifest as
+`skins: { edges: { center, tee, straight, corner, end, single } }`, and the
+autotiling renderer picks + rotates one per cell. (That renderer isn't wired
+yet — ping me once the tiles exist and I'll add it; I need the real art to get
+the border thickness and rotation pixel-exact.)
 
 ---
 
