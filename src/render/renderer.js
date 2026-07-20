@@ -22,9 +22,10 @@
   const spriteCache = new Map();
   let stars = [];
   let blobs = [];
-  let cityBuffer = null;      // pre-rendered pixel skyline
-  let cityWindows = [];       // windows eligible to twinkle
+  let cityBuffer = null;      // pre-rendered sky (gradient, stars, moon)
+  let cityWindows = [];       // procedural windows eligible to twinkle
   let cityClouds = [];        // drifting foreground clouds (uses sprite.cloud)
+  let cityBuildings = [];     // scrolling skyscraper layers (uses floor+roof sprites)
   let cityW = 0, cityH = 0;
 
   // Small deterministic PRNG so the skyline is stable across frames/resizes.
@@ -80,43 +81,51 @@
       ctx.beginPath(); ctx.arc(mx + mr * 0.5, my - mr * 0.35, mr * 0.92, 0, Math.PI * 2); ctx.fill();
     }
 
-    cityWindows = [];
-    // Three depth layers, each a row of buildings sitting lower + darker/nearer.
-    const layers = [
-      { base: 0.62, colr: '#231a4a', wcol: '#5a4bd0', wa: 0.35, minW: 26, maxW: 46, minH: 0.12, maxH: 0.3, seed: 11 },
-      { base: 0.78, colr: '#181235', wcol: '#7d6cf0', wa: 0.5, minW: 30, maxW: 60, minH: 0.16, maxH: 0.4, seed: 23 },
-      { base: 1.0, colr: '#0d0a24', wcol: '#ffd66b', wa: 0.7, minW: 36, maxW: 74, minH: 0.2, maxH: 0.52, seed: 37 },
-    ];
-    const px = Math.max(2, Math.round(h / 260));  // "pixel" quantum
+    // Skyscrapers: if the floor + roof sprites are loaded, the skyline is built
+    // from them (stacked, tinted, scrolling — see makeSkyline) and NOT baked
+    // into this static buffer. Otherwise fall back to procedural buildings.
+    const floorImg = T.Assets.image('sprite.floor');
+    const roofImg = T.Assets.image('sprite.roof');
+    const haveSprites = floorImg && roofImg;
 
-    for (const L of layers) {
-      const r = mulberry(L.seed);
-      let x = -r() * 40;
-      const baseY = h * L.base;
-      while (x < w + 40) {
-        const bw = Math.round((L.minW + r() * (L.maxW - L.minW)));
-        const bh = Math.round(h * (L.minH + r() * (L.maxH - L.minH)));
-        const bx = Math.round(x), by = Math.round(baseY - bh);
-        ctx.fillStyle = L.colr;
-        ctx.fillRect(bx, by, bw, baseY - by);
-        // Window grid.
-        const gap = px * 3;
-        for (let wy = by + gap; wy < baseY - px; wy += gap) {
-          for (let wx = bx + gap; wx < bx + bw - px; wx += gap) {
-            if (r() < 0.6) {
-              const win = { x: wx, y: wy, s: px, base: L.wa, col: L.wcol };
-              ctx.globalAlpha = L.wa * (0.5 + r() * 0.5);
-              ctx.fillStyle = L.wcol;
-              ctx.fillRect(wx, wy, px, px);
-              if (L === layers[2] && r() < 0.25) cityWindows.push(win); // near windows twinkle
+    cityWindows = [];
+    if (!haveSprites) {
+      const layers = [
+        { base: 0.62, colr: '#231a4a', wcol: '#5a4bd0', wa: 0.35, minW: 26, maxW: 46, minH: 0.12, maxH: 0.3, seed: 11 },
+        { base: 0.78, colr: '#181235', wcol: '#7d6cf0', wa: 0.5, minW: 30, maxW: 60, minH: 0.16, maxH: 0.4, seed: 23 },
+        { base: 1.0, colr: '#0d0a24', wcol: '#ffd66b', wa: 0.7, minW: 36, maxW: 74, minH: 0.2, maxH: 0.52, seed: 37 },
+      ];
+      const px = Math.max(2, Math.round(h / 260));
+      for (const L of layers) {
+        const r = mulberry(L.seed);
+        let x = -r() * 40;
+        const baseY = h * L.base;
+        while (x < w + 40) {
+          const bw = Math.round((L.minW + r() * (L.maxW - L.minW)));
+          const bh = Math.round(h * (L.minH + r() * (L.maxH - L.minH)));
+          const bx = Math.round(x), by = Math.round(baseY - bh);
+          ctx.fillStyle = L.colr;
+          ctx.fillRect(bx, by, bw, baseY - by);
+          const gap = px * 3;
+          for (let wy = by + gap; wy < baseY - px; wy += gap) {
+            for (let wx = bx + gap; wx < bx + bw - px; wx += gap) {
+              if (r() < 0.6) {
+                const win = { x: wx, y: wy, s: px, base: L.wa, col: L.wcol };
+                ctx.globalAlpha = L.wa * (0.5 + r() * 0.5);
+                ctx.fillStyle = L.wcol;
+                ctx.fillRect(wx, wy, px, px);
+                if (L === layers[2] && r() < 0.25) cityWindows.push(win);
+              }
             }
           }
+          ctx.globalAlpha = 1;
+          x += bw + Math.round(r() * 8);
         }
-        ctx.globalAlpha = 1;
-        x += bw + Math.round(r() * 8);
       }
     }
     cityBuffer = buf;
+
+    cityBuildings = haveSprites ? makeSkyline(w, h, floorImg, roofImg) : [];
 
     // Drifting clouds live in the upper sky band (positions are fractions of
     // the viewport, so they survive a resize). Drawn live in drawCity from the
@@ -132,6 +141,63 @@
         alpha: 0.5 + rc() * 0.4,         // fainter = further away
       });
     }
+  }
+
+  /* Pre-render one skyscraper: a roof cap over `floors` stacked floor tiles,
+   * hue/brightness-shifted so each building looks distinct. Baked to its own
+   * canvas so scrolling costs one drawImage per building per frame. */
+  function makeBuilding(floorImg, roofImg, wPx, floors, tint) {
+    const fH = Math.round(floorImg.height * (wPx / floorImg.width));
+    const rH = Math.round(roofImg.height * (wPx / roofImg.width));
+    const totalH = rH + floors * fH;
+    const c = document.createElement('canvas');
+    c.width = Math.round(wPx * dpr);
+    c.height = Math.round(totalH * dpr);
+    const cx = c.getContext('2d');
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.imageSmoothingEnabled = false;
+    // Per-building recolor. hue-rotate shifts the blue body and the yellow
+    // windows together; brightness sells depth.
+    cx.filter = `hue-rotate(${tint.hue}deg) brightness(${tint.bright}) saturate(${tint.sat})`;
+    for (let i = 0; i < floors; i++) {
+      cx.drawImage(floorImg, 0, rH + i * fH, wPx, fH + 1); // +1 hides seam rounding
+    }
+    cx.drawImage(roofImg, 0, 0, wPx, rH);
+    cx.filter = 'none';
+    return { canvas: c, w: wPx, h: totalH };
+  }
+
+  /* Two parallax rows of skyscrapers laid across a strip wider than the
+   * screen; drawCity scrolls each row rightward and wraps it. */
+  function makeSkyline(w, h, floorImg, roofImg) {
+    const rows = [
+      // Far row: smaller, dimmer, slower.
+      { seed: 0x51a3, wMin: 66, wMax: 104, fMin: 2, fMax: 4, speed: 5, alpha: 0.6, baseline: h * 0.99, bMin: 0.45, bMax: 0.8 },
+      // Near row: larger, brighter, faster.
+      { seed: 0x9c31, wMin: 96, wMax: 168, fMin: 2, fMax: 6, speed: 11, alpha: 1, baseline: h, bMin: 0.72, bMax: 1.25 },
+    ];
+    const built = [];
+    for (const R of rows) {
+      const r = mulberry(R.seed);
+      const target = w * 1.6;
+      const buildings = [];
+      let x = 0;
+      while (x < target) {
+        const wPx = Math.round(R.wMin + r() * (R.wMax - R.wMin));
+        const floors = R.fMin + Math.floor(r() * (R.fMax - R.fMin + 1));
+        const tint = {
+          hue: (r() * 2 - 1) * 45,                 // ±45° hue shift — clearly varied
+          bright: R.bMin + r() * (R.bMax - R.bMin),
+          sat: 0.7 + r() * 0.8,
+        };
+        const b = makeBuilding(floorImg, roofImg, wPx, floors, tint);
+        b.x = x;
+        buildings.push(b);
+        x += wPx + Math.round(r() * 30 - 8);        // gap, occasionally slight overlap
+      }
+      built.push({ buildings, stripW: x, speed: R.speed, alpha: R.alpha, baseline: R.baseline });
+    }
+    return built;
   }
 
   function makeStars() {
@@ -398,16 +464,35 @@
         ctx.globalAlpha = 1;
       }
 
-      // Twinkle: overpaint a handful of near-windows on a slow cycle.
-      for (let i = 0; i < cityWindows.length; i++) {
-        const win = cityWindows[i];
-        const tw = 0.5 + 0.5 * Math.sin(timeSec * 2 + i * 1.7);
-        if (tw < 0.35) continue;
-        ctx.globalAlpha = win.base * tw;
-        ctx.fillStyle = win.col;
-        ctx.fillRect(win.x, win.y, win.s, win.s);
+      // Scrolling skyscrapers (sprite skyline), drifting rightward and wrapping.
+      if (cityBuildings.length) {
+        ctx.imageSmoothingEnabled = false;
+        for (const row of cityBuildings) {
+          const scroll = (timeSec * row.speed) % row.stripW;
+          ctx.globalAlpha = row.alpha;
+          for (const b of row.buildings) {
+            const dx = (b.x + scroll) % row.stripW;
+            const y = row.baseline - b.h;
+            // Primary position plus the wrapped copy, so a building leaving the
+            // right edge re-enters on the left seamlessly.
+            if (dx <= w && dx + b.w >= 0) ctx.drawImage(b.canvas, dx, y, b.w, b.h);
+            const wx = dx - row.stripW;
+            if (wx <= w && wx + b.w >= 0) ctx.drawImage(b.canvas, wx, y, b.w, b.h);
+          }
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        // Procedural fallback: twinkle a handful of near-windows.
+        for (let i = 0; i < cityWindows.length; i++) {
+          const win = cityWindows[i];
+          const tw = 0.5 + 0.5 * Math.sin(timeSec * 2 + i * 1.7);
+          if (tw < 0.35) continue;
+          ctx.globalAlpha = win.base * tw;
+          ctx.fillStyle = win.col;
+          ctx.fillRect(win.x, win.y, win.s, win.s);
+        }
+        ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
     },
 
     // --- Board --------------------------------------------------------------

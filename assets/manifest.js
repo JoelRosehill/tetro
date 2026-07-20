@@ -74,6 +74,11 @@ globalThis.TETRIS_ASSETS = {
   images: {
     // Drifting cloud sprite for the Retro theme's night sky (transparent PNG).
     'sprite.cloud': 'assets/bg/cloud.png',
+    // Skyscraper pieces: a floor module (tiled vertically to varied heights)
+    // and a roof cap placed on top of each building. When both are present the
+    // Retro city builds its skyline from these instead of the procedural one.
+    'sprite.floor': 'assets/bg/skyscraper-floor.png',
+    'sprite.roof': 'assets/bg/skyscraper-roof.png',
   },
   skins: {},
   audio: {},
