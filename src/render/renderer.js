@@ -22,6 +22,101 @@
   const spriteCache = new Map();
   let stars = [];
   let blobs = [];
+  let cityBuffer = null;      // pre-rendered pixel skyline
+  let cityWindows = [];       // windows eligible to twinkle
+  let cityW = 0, cityH = 0;
+
+  // Small deterministic PRNG so the skyline is stable across frames/resizes.
+  function mulberry(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Build a pixel-art night skyline into an offscreen buffer once per size.
+   * Layered building rows (far dim → near dark) with lit windows; the buffer
+   * is blitted each frame and a few windows twinkle on top. */
+  function makeCity(w, h) {
+    cityW = w; cityH = h;
+    const buf = document.createElement('canvas');
+    buf.width = Math.round(w * dpr);
+    buf.height = Math.round(h * dpr);
+    const ctx = buf.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+
+    const bg = theme.background;
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, bg.skyTop || '#141033');
+    sky.addColorStop(1, bg.skyBottom || '#3a2a7a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Stars in the upper sky.
+    const rnd = mulberry(0x7e751);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < Math.round(90 * (bg.starDensity || 0.7)); i++) {
+      const sx = Math.floor(rnd() * w), sy = Math.floor(rnd() * h * 0.55);
+      const s = rnd() < 0.15 ? 2 : 1;
+      ctx.globalAlpha = 0.4 + rnd() * 0.5;
+      ctx.fillRect(sx, sy, s, s);
+    }
+    ctx.globalAlpha = 1;
+
+    // Moon, upper-right.
+    if (bg.moon) {
+      const mx = w * 0.8, my = h * 0.2, mr = Math.max(16, h * 0.05);
+      ctx.fillStyle = 'rgba(255,250,220,0.16)';
+      ctx.beginPath(); ctx.arc(mx, my, mr * 1.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fdf6d8';
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sky;                       // crescent bite
+      ctx.beginPath(); ctx.arc(mx + mr * 0.5, my - mr * 0.35, mr * 0.92, 0, Math.PI * 2); ctx.fill();
+    }
+
+    cityWindows = [];
+    // Three depth layers, each a row of buildings sitting lower + darker/nearer.
+    const layers = [
+      { base: 0.62, colr: '#231a4a', wcol: '#5a4bd0', wa: 0.35, minW: 26, maxW: 46, minH: 0.12, maxH: 0.3, seed: 11 },
+      { base: 0.78, colr: '#181235', wcol: '#7d6cf0', wa: 0.5, minW: 30, maxW: 60, minH: 0.16, maxH: 0.4, seed: 23 },
+      { base: 1.0, colr: '#0d0a24', wcol: '#ffd66b', wa: 0.7, minW: 36, maxW: 74, minH: 0.2, maxH: 0.52, seed: 37 },
+    ];
+    const px = Math.max(2, Math.round(h / 260));  // "pixel" quantum
+
+    for (const L of layers) {
+      const r = mulberry(L.seed);
+      let x = -r() * 40;
+      const baseY = h * L.base;
+      while (x < w + 40) {
+        const bw = Math.round((L.minW + r() * (L.maxW - L.minW)));
+        const bh = Math.round(h * (L.minH + r() * (L.maxH - L.minH)));
+        const bx = Math.round(x), by = Math.round(baseY - bh);
+        ctx.fillStyle = L.colr;
+        ctx.fillRect(bx, by, bw, baseY - by);
+        // Window grid.
+        const gap = px * 3;
+        for (let wy = by + gap; wy < baseY - px; wy += gap) {
+          for (let wx = bx + gap; wx < bx + bw - px; wx += gap) {
+            if (r() < 0.6) {
+              const win = { x: wx, y: wy, s: px, base: L.wa, col: L.wcol };
+              ctx.globalAlpha = L.wa * (0.5 + r() * 0.5);
+              ctx.fillStyle = L.wcol;
+              ctx.fillRect(wx, wy, px, px);
+              if (L === layers[2] && r() < 0.25) cityWindows.push(win); // near windows twinkle
+            }
+          }
+        }
+        ctx.globalAlpha = 1;
+        x += bw + Math.round(r() * 8);
+      }
+    }
+    cityBuffer = buf;
+  }
 
   function makeStars() {
     const d = theme.background.starDensity;
@@ -166,7 +261,8 @@
       theme = t;
       T.Themes.applyCss(t);
       spriteCache.clear();
-      makeStars();
+      cityBuffer = null;                 // rebuilt lazily by drawCity
+      if (t.background.kind !== 'city') makeStars();
     },
     get theme() { return theme; },
 
@@ -222,6 +318,11 @@
       const w = canvas.width / dpr, h = canvas.height / dpr;
       ctx.clearRect(0, 0, w, h);
 
+      if (theme.background.kind === 'city') {
+        this.drawCity(ctx, w, h, timeSec);
+        return;
+      }
+
       const bgc = theme.background;
       const hue = (bgc.hueBase + (level - 1) * bgc.hueStep) % 360;
 
@@ -242,6 +343,39 @@
         ctx.globalAlpha = tw * 0.7;
         const sx = ((s.x + timeSec * s.drift) % 1) * w;
         ctx.fillRect(sx, s.y * h, s.size, s.size);
+      }
+      ctx.globalAlpha = 1;
+    },
+
+    /* Pixel-city backdrop. A user-supplied image at manifest key
+     * `bg.<themeId>` (e.g. bg.retro) replaces the procedural skyline entirely
+     * — see assets/manifest.js. Otherwise the offscreen skyline is blitted and
+     * a few windows twinkle on top. */
+    drawCity(ctx, w, h, timeSec) {
+      ctx.imageSmoothingEnabled = false;
+
+      const img = T.Assets.image('bg.' + theme.id) || T.Assets.image('bg.city');
+      if (img) {
+        // cover-fit, nearest-neighbour so pixel art stays crisp.
+        const scale = Math.max(w / img.width, h / img.height);
+        const dw = img.width * scale, dh = img.height * scale;
+        ctx.fillStyle = theme.background.skyBottom || '#000';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        return;
+      }
+
+      if (!cityBuffer || cityW !== w || cityH !== h) makeCity(w, h);
+      ctx.drawImage(cityBuffer, 0, 0, w, h);
+
+      // Twinkle: overpaint a handful of near-windows on a slow cycle.
+      for (let i = 0; i < cityWindows.length; i++) {
+        const win = cityWindows[i];
+        const tw = 0.5 + 0.5 * Math.sin(timeSec * 2 + i * 1.7);
+        if (tw < 0.35) continue;
+        ctx.globalAlpha = win.base * tw;
+        ctx.fillStyle = win.col;
+        ctx.fillRect(win.x, win.y, win.s, win.s);
       }
       ctx.globalAlpha = 1;
     },

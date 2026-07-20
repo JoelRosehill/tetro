@@ -1,52 +1,78 @@
 /* ============================================================================
- * ASSET MANIFEST — drop your art & audio here, no code changes needed.
+ * ASSET MANIFEST — drop your pixel art & audio here. No code changes needed.
  * ============================================================================
- * Everything is OPTIONAL. Anything missing (or failing to load) silently
- * falls back to the built-in procedural graphics/sound, so you can add assets
- * one at a time and refresh the browser to see them.
+ * Everything is OPTIONAL. Anything missing (or that fails to load) falls back
+ * to the built-in procedural graphics/sound, so you can add assets one at a
+ * time and just refresh the browser to see them.
  *
- * Put files anywhere under assets/ and reference them below with relative
- * paths, e.g. 'assets/skins/crystal/I.png'.
+ * Paths are relative to index.html, e.g. 'assets/skins/gb/I.png'.
  *
- *   skins   — per-piece block images (square PNGs work best, e.g. 128×128).
- *             A skin named after a theme id ('neon', 'sunset', 'aurora')
- *             is used automatically when that theme is active; a skin named
- *             'default' applies to every theme.
- *   audio   — sound effect overrides, keyed by SFX name. Valid names:
- *             move, rotate, softdrop, harddrop, lock, hold, clear1, clear2,
- *             clear3, tetris, tspin, perfect, combo, b2b, levelup, gameover,
- *             countdown, go, click, garbage
- *   music   — a background music file (looped). Replaces the procedural
- *             chiptune entirely.
- *   images  — free-form images for future features (backgrounds, logos…).
+ * ─────────────────────────────────────────────────────────────────────────
+ *  SLOTS
+ * ─────────────────────────────────────────────────────────────────────────
  *
- * Example (uncomment and adjust paths):
+ *  images   Free-form images by id. Two ids are special and wired up already:
+ *             'bg.retro'  → full-screen background for the Retro theme
+ *                           (replaces the procedural pixel city).
+ *             'bg.city'   → background used by ANY city-kind theme as a
+ *                           fallback if the theme-specific one is absent.
+ *           Recommended background size: 480×270 or 640×360 (16:9). It's
+ *           drawn cover-fit with nearest-neighbour scaling, so small pixel
+ *           art stays crisp. You can also add your own ids and read them
+ *           later with T.Assets.image('your.id').
+ *
+ *  skins    Per-piece block images, grouped by skin name. A skin named after
+ *           a theme id ('retro', 'neon', …) is used automatically when that
+ *           theme is active; a skin named 'default' applies to every theme.
+ *           Keys are the seven piece letters plus 'G' (garbage):
+ *             I O T S Z J L G
+ *           Use SQUARE images (one per cell). 16×16 or 32×32 pixel tiles are
+ *           ideal — they're drawn at the current cell size with nearest-
+ *           neighbour scaling. A block sprite should fill its whole tile
+ *           (the engine doesn't add borders around skin images).
+ *
+ *  audio    Sound-effect overrides by name. Any you omit use the built-in
+ *           synth. Valid names:
+ *             move rotate softdrop harddrop lock hold garbage
+ *             clear1 clear2 clear3 tetris tspin perfect combo b2b
+ *             levelup gameover countdown go click
+ *             purchase deny incoming attackSent ko victory   (battle mode)
+ *           Formats: .wav / .ogg / .mp3.
+ *
+ *  music    One looping background track. Replaces the procedural chiptune.
+ *
+ * ─────────────────────────────────────────────────────────────────────────
+ *  EXAMPLE — a Game-Boy-style pixel skin + city backdrop (uncomment, adjust)
+ * ─────────────────────────────────────────────────────────────────────────
  *
  * globalThis.TETRIS_ASSETS = {
+ *   images: {
+ *     'bg.retro': 'assets/bg/city-night.png',   // 480×270 pixel skyline
+ *   },
  *   skins: {
- *     default: {
- *       I: 'assets/skins/crystal/I.png',
- *       J: 'assets/skins/crystal/J.png',
- *       L: 'assets/skins/crystal/L.png',
- *       O: 'assets/skins/crystal/O.png',
- *       S: 'assets/skins/crystal/S.png',
- *       T: 'assets/skins/crystal/T.png',
- *       Z: 'assets/skins/crystal/Z.png',
- *       G: 'assets/skins/crystal/garbage.png',
+ *     retro: {                                   // used when Retro theme is on
+ *       I: 'assets/skins/retro/I.png',           // 16×16 or 32×32 each
+ *       O: 'assets/skins/retro/O.png',
+ *       T: 'assets/skins/retro/T.png',
+ *       S: 'assets/skins/retro/S.png',
+ *       Z: 'assets/skins/retro/Z.png',
+ *       J: 'assets/skins/retro/J.png',
+ *       L: 'assets/skins/retro/L.png',
+ *       G: 'assets/skins/retro/garbage.png',
  *     },
  *   },
  *   audio: {
- *     harddrop: 'assets/sfx/thud.wav',
- *     tetris: 'assets/sfx/tetris.ogg',
+ *     harddrop: 'assets/sfx/drop.wav',
+ *     clear1: 'assets/sfx/line.wav',
+ *     tetris: 'assets/sfx/tetris.wav',
  *   },
  *   music: 'assets/music/theme.mp3',
- *   images: {},
  * };
  * ========================================================================== */
 
 globalThis.TETRIS_ASSETS = {
+  images: {},
   skins: {},
   audio: {},
   music: null,
-  images: {},
 };

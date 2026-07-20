@@ -3,19 +3,19 @@
  * default "neon" theme so the page renders correctly before JS runs. */
 
 :root {
-  /* Theme colors (overwritten at runtime by src/render/themes.js). The bg is
-   * a hair warmer and lighter than pure black so tinted shadows have something
-   * to sit on and the panels don't float on a void. */
-  --bg: oklch(0.11 0.008 285);
-  --surface: oklch(0.16 0.014 285);
-  --surface-2: oklch(0.21 0.018 285);
-  --ink: oklch(0.95 0.008 285);
-  --muted: oklch(0.7 0.02 285);
-  --primary: oklch(0.82 0.16 75);
-  --primary-ink: oklch(0.17 0.02 75);
-  --accent: oklch(0.66 0.2 330);
-  --danger: oklch(0.62 0.19 25);
-  --well-line: hsla(45, 80%, 70%, 0.06);
+  /* Theme colors (overwritten at runtime by src/render/themes.js). Defaults
+   * are the Retro Arcade palette so the first paint matches the default theme
+   * before JS runs. */
+  --bg: oklch(0.16 0.05 265);
+  --surface: oklch(0.28 0.07 262);
+  --surface-2: oklch(0.36 0.07 262);
+  --ink: oklch(0.97 0.02 90);
+  --muted: oklch(0.80 0.09 90);
+  --primary: oklch(0.86 0.16 92);
+  --primary-ink: oklch(0.20 0.05 262);
+  --accent: oklch(0.72 0.16 200);
+  --danger: oklch(0.62 0.2 25);
+  --well-line: hsla(210, 40%, 70%, 0.08);
 
   /* Derived surfaces (border + hairline) — one place to tune panel edges. */
   --line: color-mix(in oklab, var(--ink) 10%, transparent);
@@ -34,6 +34,7 @@
 
   --font-display: 'Orbitron', ui-monospace, monospace;
   --font-ui: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-pixel: 'Press Start 2P', ui-monospace, monospace;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 

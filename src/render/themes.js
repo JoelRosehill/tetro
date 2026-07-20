@@ -12,13 +12,58 @@
   const order = [];
 
   function register(theme) {
+    // chrome selects the UI skin the CSS applies (body[data-chrome]):
+    // 'glass' = the modern neon panels, 'pixel' = beveled arcade panels.
+    if (!theme.chrome) theme.chrome = 'glass';
+    // background.kind selects the backdrop renderer: 'space' (starfield) or
+    // 'city' (pixel skyline). Defaults to space for older theme defs.
+    if (theme.background && !theme.background.kind) theme.background.kind = 'space';
     themes[theme.id] = theme;
     order.push(theme.id);
   }
 
+  /* Retro Arcade — the pixel-art look (matches assets/sample-image.webp).
+   * Flat pixel blocks, a night-city skyline backdrop, beveled chrome, and a
+   * pixel font. This is the default. Registered first so it heads the list. */
+  register({
+    id: 'retro',
+    name: 'Retro Arcade',
+    chrome: 'pixel',
+    ui: {
+      '--bg': 'oklch(0.16 0.05 265)',            // deep night blue
+      '--surface': 'oklch(0.28 0.07 262)',       // panel blue-grey
+      '--surface-2': 'oklch(0.36 0.07 262)',
+      '--ink': 'oklch(0.97 0.02 90)',            // warm off-white
+      '--muted': 'oklch(0.80 0.09 90)',          // faded gold
+      '--primary': 'oklch(0.86 0.16 92)',        // arcade yellow
+      '--primary-ink': 'oklch(0.20 0.05 262)',
+      '--accent': 'oklch(0.72 0.16 200)',        // cyan
+      '--danger': 'oklch(0.62 0.2 25)',
+      '--well-line': 'hsla(210, 40%, 70%, 0.08)',
+    },
+    pieces: {
+      // Flat, saturated arcade colors — the pixel block style keeps them crisp.
+      I: { h: 190, s: 90, l: 58 },
+      O: { h: 48, s: 92, l: 58 },
+      T: { h: 290, s: 62, l: 60 },
+      S: { h: 130, s: 68, l: 50 },
+      Z: { h: 356, s: 78, l: 56 },
+      J: { h: 224, s: 74, l: 56 },
+      L: { h: 28, s: 92, l: 54 },
+      G: { h: 220, s: 10, l: 42 },
+    },
+    blockStyle: 'pixel',
+    background: {
+      kind: 'city',
+      skyTop: '#1a1140', skyBottom: '#3a2a7a',   // night → dusk gradient
+      moon: true, starDensity: 0.7,
+    },
+  });
+
   register({
     id: 'neon',
     name: 'Neon Arcade',
+    chrome: 'glass',
     ui: {
       '--bg': 'oklch(0.11 0.008 285)',
       '--surface': 'oklch(0.16 0.014 285)',
@@ -114,13 +159,15 @@
 
   const Themes = {
     register,                        // future shop items call this
-    get: (id) => themes[id] || themes.neon,
+    get: (id) => themes[id] || themes.retro,
     list: () => order.map((id) => themes[id]),
 
-    /* Push a theme's UI colors into CSS custom properties. */
+    /* Push a theme's UI colors into CSS custom properties, and flag the chrome
+     * skin on <body> so the stylesheet can switch panel treatments. */
     applyCss(theme) {
       const root = document.documentElement;
       for (const k in theme.ui) root.style.setProperty(k, theme.ui[k]);
+      if (document.body) document.body.dataset.chrome = theme.chrome || 'glass';
     },
 
     /* Color helpers shared by renderers. */

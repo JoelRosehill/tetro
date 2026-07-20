@@ -10,8 +10,8 @@
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const defaults = {
-    theme: 'neon',
-    blockStyle: 'glass',
+    theme: 'retro',
+    blockStyle: 'pixel',
     ghost: true,
     effects: !prefersReduced,
     music: true,
@@ -556,6 +556,13 @@
     themeSel.value = settings.theme;
     themeSel.addEventListener('change', () => {
       settings.theme = themeSel.value;
+      // Adopt the theme's preferred block style so picking "Retro Arcade"
+      // yields pixel blocks in one step; users can still override below.
+      const t = T.Themes.get(themeSel.value);
+      if (t.blockStyle) {
+        settings.blockStyle = t.blockStyle;
+        styleSel.value = t.blockStyle;
+      }
       saveSettings();
       applySettings();
     });
