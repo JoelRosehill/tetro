@@ -7,19 +7,32 @@ spend in a live sabotage shop.
 
 ## Play it
 
-**Solo** needs nothing at all — open [index.html](index.html) in a browser
-(double-click works; the client is dependency-free and runs from `file://`).
+**The easy way — one click.** Run this once to add *Tetro Battle* to your
+application menu and Desktop:
 
-**Battle** needs the game server:
+```bash
+./launch.sh --install
+```
+
+After that, click the icon. It installs the server dependency on first run,
+starts the server, and opens the game in your browser. Ctrl+C in the terminal
+window stops it (or `./launch.sh --stop`).
+
+You can also just run `./launch.sh` directly, or `PORT=9000 ./launch.sh` to use
+a different port.
+
+**Manually**, if you prefer:
 
 ```bash
 cd server && npm install     # one dependency: ws
 node index.js                # → http://localhost:8080
 ```
 
-Open that URL in two windows, click **Battle Online**, name yourself, and both
-players hit **Ready Up**. The server also hosts the client, so solo play works
-from the same URL.
+For **battle**, open that URL in two windows, click **Battle Online**, name
+yourself, and both players hit **Ready Up**.
+
+**Solo** needs no server at all — open [index.html](index.html) straight from
+the file system (the client is dependency-free and runs from `file://`).
 
 ### Controls
 
@@ -83,6 +96,7 @@ scores in localStorage.
 ## Project layout
 
 ```
+launch.sh             one-click launcher (--install adds a menu/Desktop entry)
 index.html            page + script load order
 css/main.css          UI chrome (theme colors arrive via CSS custom properties)
 assets/manifest.js    ← drop your art & audio here (see below)
