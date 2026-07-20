@@ -118,8 +118,16 @@
     resize() {
       const stage = els.wrap.closest('#stage') || els.wrap.parentElement;
       const availH = stage.clientHeight - 64;   // room for stage + well padding
-      const availW = stage.clientWidth;
-      cell = Math.max(14, Math.floor(Math.min(availH / K().VISIBLE_ROWS, (availW * 0.56) / K().COLS)));
+      // Measure the actual side panels (they differ between solo and battle
+      // mode) instead of guessing a fraction of the stage width.
+      let sidesW = 0;
+      const gap = parseFloat(getComputedStyle(stage).gap) || 24;
+      for (const child of stage.children) {
+        if (child.id === 'well' || child.hidden) continue;
+        sidesW += child.getBoundingClientRect().width + gap;
+      }
+      const availW = Math.max(160, stage.clientWidth - sidesW - 32);
+      cell = Math.max(12, Math.floor(Math.min(availH / K().VISIBLE_ROWS, availW / K().COLS)));
       const w = K().COLS * cell;
       const h = K().VISIBLE_ROWS * cell;
       els.wrap.style.width = w + 'px';
@@ -135,6 +143,7 @@
       const pc = Math.max(10, Math.round(cell * 0.5));
       sizeCanvas(els.next, pc * 5, pc * 15.5);
       sizeCanvas(els.hold, pc * 5, pc * 3.5);
+      if (els.hold2) sizeCanvas(els.hold2, pc * 5, pc * 3.5);
     },
 
     // --- Background ---------------------------------------------------------
@@ -309,9 +318,11 @@
       }
     },
 
-    drawHold(type, canHold) {
-      const ctx = els.hold.getContext('2d');
-      const w = els.hold.width / dpr, h = els.hold.height / dpr;
+    drawHold(type, canHold, slot) {
+      const canvas = slot === 1 ? els.hold2 : els.hold;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width / dpr, h = canvas.height / dpr;
       ctx.clearRect(0, 0, w, h);
       if (type) {
         const pc = Math.max(10, Math.round(cell * 0.5));

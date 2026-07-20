@@ -52,6 +52,13 @@
   let skipLockSfx = false;
   let settingsReturnTo = 'menu';
 
+  // Battle mode
+  let mode = 'solo';             // 'solo' | 'battle'
+  let net = null;
+  let session = null;
+  let shop = null;
+  let opponents = null;
+
   const input = T.Input();
 
   // --- Game lifecycle -------------------------------------------------------
@@ -60,6 +67,8 @@
   }
 
   function startGame() {
+    mode = 'solo';
+    setBattleChrome(false);
     T.Screens.cancelCountdown();
     T.Audio.stopMusic();
     game = T.Game({ seed: newSeed() });
@@ -106,6 +115,13 @@
   }
 
   function onGameOver() {
+    // Battle mode: the server decides eliminations and drives the UI; a local
+    // top-out prediction must not pop the solo game-over screen.
+    if (mode === 'battle') {
+      input.setEnabled(false);
+      T.Fx.shake(10);
+      return;
+    }
     appState = 'gameover';
     input.setEnabled(false);
     T.Audio.stopMusic();
@@ -222,6 +238,246 @@
     ev.on('gameover', onGameOver);
   }
 
+  // --- Battle mode ------------------------------------------------------------
+  function setBattleChrome(on) {
+    $('shop').hidden = !on;
+    $('opponents').hidden = !on;
+    if (!on) {
+      input.setShopHandler(null);
+      if (opponents) opponents.clear();
+    }
+    T.Renderer.resize();
+    redrawPreviews();
+  }
+
+  function feed(text, kind) {
+    const el = $('battle-feed');
+    const div = document.createElement('div');
+    div.className = `feed-item ${kind || ''}`;
+    div.textContent = text;
+    el.appendChild(div);
+    setTimeout(() => div.remove(), 2600);
+  }
+
+  function serverUrl() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    // Served by our own Node server: same origin. Opened from file:// we
+    // can't guess a host, so default to the local dev server.
+    if (location.protocol === 'file:') return 'ws://localhost:8080';
+    return `${proto}//${location.host}`;
+  }
+
+  function enterBattle() {
+    mode = 'battle';
+    const nick = $('lobby-nick');
+    try { nick.value = localStorage.getItem('tetris.nick') || ''; } catch {}
+    setLobbyStatus('Connecting…', '');
+    T.Screens.show('lobby');
+
+    if (net && net.connected) { sendHello(); return; }
+
+    net = T.WsClient();
+    session = T.BattleSession({
+      net,
+      onLobby: renderLobby,
+      onCountdown: () => {
+        T.Screens.cancelCountdown();
+        T.Screens.countdown(() => {});   // visual only; server drives the start
+      },
+      onMatchStart: onBattleStart,
+      onWallet: () => shop.refresh(),
+      onPurchaseResult: (p) => shop.onResult(p),
+      onEffect: onBattleEffect,
+      onBoards: (p) => opponents.update(p.boards),
+      onEliminated: onBattleEliminated,
+      onMatchEnd: onBattleEnd,
+      onDisconnect: () => {
+        setLobbyStatus('Disconnected. Retrying…', 'err');
+        if (appState === 'playing') {
+          appState = 'menu';
+          input.setEnabled(false);
+          T.Screens.show('lobby');
+        }
+      },
+    });
+
+    shop = T.ShopUi();
+    shop.init($('shop'));
+    opponents = T.Opponents();
+    opponents.init($('opponents'), session, (id) => {
+      session.targetId = id;
+      opponents.refreshTargeting();
+      shop.refresh();
+      T.Audio.play('click');
+    });
+
+    net.connect(serverUrl())
+      .then(() => { setLobbyStatus('Connected', 'ok'); sendHello(); })
+      .catch(() => setLobbyStatus('Could not reach the server. Run: node server/index.js', 'err'));
+  }
+
+  function sendHello() {
+    const name = ($('lobby-nick').value || '').trim() || 'Player';
+    try { localStorage.setItem('tetris.nick', name); } catch {}
+    net.send('hello', { name, room: 'main' });
+  }
+
+  function setLobbyStatus(text, kind) {
+    const el = $('lobby-status');
+    el.textContent = text;
+    el.className = `lobby-status ${kind || ''}`;
+  }
+
+  function renderLobby(p) {
+    const ul = $('lobby-players');
+    ul.innerHTML = '';
+    for (const pl of p.players) {
+      const li = document.createElement('li');
+      if (pl.id === session.you) li.classList.add('is-you');
+      li.innerHTML = `<span>${escapeHtml(pl.name)}${pl.id === session.you ? ' (you)' : ''}</span>
+        <span class="tag ${pl.ready ? 'ready' : ''}">${pl.ready ? 'READY' : 'WAITING'}</span>`;
+      ul.appendChild(li);
+    }
+    const me = p.players.find((x) => x.id === session.you);
+    $('btn-ready').textContent = me && me.ready ? 'Not Ready' : 'Ready Up';
+    if (p.players.length < 2) {
+      setLobbyStatus('Waiting for another player — open this URL in a second window.', '');
+    } else {
+      setLobbyStatus(`${p.players.length} players in lobby`, 'ok');
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function onBattleStart(p, wrapped, rawGame) {
+    T.Screens.cancelCountdown();
+    T.Screens.hide();
+    setBattleChrome(true);
+    game = wrapped;
+    wireGameEvents(rawGame);          // sfx/fx listen to the raw sim's events
+    rawGame.events.on('effect', onLocalSimEffect);
+    input.setGame(game);
+    input.setEnabled(true);
+    input.setShopHandler(onShopKey);
+    T.Hud.reset();
+    T.Fx.clear();
+    shop.reset();
+    shop.build(session);
+    playTime = 0;
+    appState = 'playing';
+    if (settings.music) T.Audio.startMusic(1);
+    feed('MATCH START', 'ko');
+  }
+
+  function onShopKey(kind, code) {
+    if (kind === 'target') {
+      const id = session.cycleTarget();
+      if (id) {
+        opponents.refreshTargeting();
+        shop.refresh();
+        T.Audio.play('click');
+      }
+      return;
+    }
+    shop.handleKey(code);
+  }
+
+  /* An ability activated somewhere in the match. */
+  function onBattleEffect(p) {
+    const item = session.catalog.find((a) => a.id === p.abilityId);
+    const label = item ? item.name : p.abilityId;
+    shop.onEffect(p);
+
+    if (p.targetId === session.you && p.sourceId !== session.you) {
+      // Incoming: the activation frame is ~500ms out, so this is a warning.
+      feed(`⚠ ${label} — ${p.sourceName}`, 'incoming');
+      T.Audio.play('incoming');
+      T.Fx.flashWell('#ff4444', 0.3);
+    } else if (p.sourceId === session.you && p.targetId !== session.you) {
+      feed(`${label} → ${p.targetName}`, 'outgoing');
+      T.Audio.play('attackSent');
+      opponents.pulse(p.targetId, 'attack');
+    } else if (p.sourceId === session.you) {
+      feed(label, 'outgoing');       // self-buff
+    }
+  }
+
+  /* The local sim actually applied an effect (activation frame reached). */
+  function onLocalSimEffect(eff) {
+    if (eff.kind === 'garbage') {
+      T.Fx.shake(9);
+      T.Audio.play('garbage');
+      T.Hud.banner('GARBAGE!', 'accent');
+    } else if (eff.kind === 'clear_bottom_row') {
+      T.Fx.flashWell('#ffd76a', 0.3);
+      T.Audio.play('clear1');
+    } else if (eff.kind === 'invert_lr') {
+      T.Hud.banner('INVERTED!', 'accent');
+    } else if (eff.kind === 'gravity_scale') {
+      T.Hud.banner('SLOW FALL', 'gold');
+    } else if (eff.kind === 'hold_slots') {
+      T.Hud.banner('HOLD II', 'gold');
+    }
+  }
+
+  function onBattleEliminated(p) {
+    if (p.id === session.you) {
+      appState = 'spectating';
+      input.setEnabled(false);
+      T.Audio.stopMusic();
+      T.Audio.play('gameover');
+      T.Hud.banner(`ELIMINATED — #${p.placement}`, '');
+      feed(`You placed #${p.placement}`, 'incoming');
+    } else {
+      feed(`${p.name} knocked out — ${p.alive} left`, 'ko');
+      T.Audio.play('ko');
+      opponents.update(session.boards);
+    }
+  }
+
+  function onBattleEnd(p) {
+    appState = 'standings';
+    input.setEnabled(false);
+    input.setShopHandler(null);
+    T.Audio.stopMusic();
+    const me = p.standings.find((s) => s.id === session.you);
+    const won = me && me.placement === 1;
+    if (won) T.Audio.play('victory');
+    $('standings-title').textContent = won ? 'Victory' : 'Match Over';
+    $('standings-title').className = `screen-title ${won ? '' : 'danger'}`;
+    const ol = $('standings-list');
+    ol.innerHTML = '';
+    for (const s of p.standings) {
+      const li = document.createElement('li');
+      if (s.id === session.you) li.classList.add('is-you');
+      if (s.placement === 1) li.classList.add('winner');
+      li.innerHTML = `<span class="place">#${s.placement}</span>
+        <span class="who">${escapeHtml(s.name)}${s.id === session.you ? ' (you)' : ''}</span>
+        <span class="num">${s.lines} lines · ¢${s.earned.toLocaleString('en-US')}</span>`;
+      ol.appendChild(li);
+    }
+    T.Screens.show('standings');
+  }
+
+  function leaveBattle() {
+    if (net) { net.send('leave', {}); net.disconnect(); net = null; }
+    session = null;
+    mode = 'solo';
+    game = null;
+    appState = 'menu';
+    input.setEnabled(false);
+    input.setShopHandler(null);
+    setBattleChrome(false);
+    T.Audio.stopMusic();
+    T.Fx.clear();
+    T.Hud.reset();
+    updateMenuBest();
+    T.Screens.show('menu');
+  }
+
   // --- System keys (always active) ------------------------------------------
   function onSystemAction(action) {
     if (action === 'mute') {
@@ -229,12 +485,15 @@
       return;
     }
     if (action === 'pause') {
+      // Battle mode never pauses — the match clock belongs to the server.
+      if (mode === 'battle') return;
       if (appState === 'playing') pauseGame();
       else if (appState === 'paused') resumeGame();
       else if (T.Screens.current === 'settings') closeSettings();
       return;
     }
     if (action === 'restart') {
+      if (mode === 'battle') return;
       if (appState === 'playing' || appState === 'paused' || appState === 'gameover') {
         T.Screens.hide();
         startGame();
@@ -261,7 +520,8 @@
     const g = game || menuGame;
     if (g) {
       T.Renderer.drawNext(g.state.queue);
-      T.Renderer.drawHold(g.state.hold, g.state.canHold);
+      T.Renderer.drawHold(g.state.hold, g.state.canHold, 0);
+      if (g.state.holdSlots >= 2) T.Renderer.drawHold(g.state.hold2, g.state.canHold, 1);
     }
   }
 
@@ -345,7 +605,18 @@
       fn();
     });
     click('btn-start', () => { T.Screens.hide(); startGame(); });
+    click('btn-battle', enterBattle);
     click('btn-settings', () => openSettings('menu'));
+    click('btn-ready', () => {
+      const me = session && session.players.find((x) => x.id === session.you);
+      net.send('ready', { ready: !(me && me.ready) });
+    });
+    click('btn-lobby-leave', leaveBattle);
+    click('btn-rematch', () => { T.Screens.show('lobby'); setBattleChrome(false); appState = 'menu'; });
+    click('btn-standings-menu', leaveBattle);
+    $('lobby-nick').addEventListener('change', () => {
+      if (net && net.connected) sendHello();
+    });
     click('btn-resume', resumeGame);
     click('btn-pause-settings', () => openSettings('pause'));
     click('btn-quit', quitToMenu);
@@ -373,6 +644,10 @@
       if (g) T.Renderer.drawBoard(g);
       T.Renderer.drawFx(dt);
       if (game) T.Hud.update(game, playTime);
+      if (mode === 'battle' && session) {
+        shop.refresh();
+        T.Hud.setQueueBlind(session.isQueueBlinded());
+      }
     },
   });
 
@@ -386,6 +661,7 @@
       board: $('board'),
       fx: $('fx'),
       hold: $('hold'),
+      hold2: $('hold2'),
       next: $('next'),
     });
 
@@ -412,7 +688,8 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && appState === 'playing') pauseGame();
+      // Battle matches keep running server-side; pausing would only blind you.
+      if (document.hidden && appState === 'playing' && mode === 'solo') pauseGame();
     });
 
     // User-provided assets (images/audio/skins) load in the background and

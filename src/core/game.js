@@ -12,7 +12,9 @@
   'use strict';
 
   function Game(opts) {
-    const cfg = Object.assign({ seed: 1, startLevel: 1 }, opts);
+    // levelMode 'lines' (single player: level from lines cleared) or 'timed'
+    // (battle mode: level is a pure function of the frame — the shared ramp).
+    const cfg = Object.assign({ seed: 1, startLevel: 1, levelMode: 'lines' }, opts);
     const K = T.C;
     const B = T.Board;
 
@@ -26,7 +28,10 @@
       queue: [],
       active: null,
       hold: null,
+      hold2: null,               // second slot, unlocked by the Grid Expansion ability
+      holdSlots: 1,
       canHold: true,
+      effects: [],               // active timed modifiers [{kind, until, data}]
       phase: 'falling',          // 'falling' | 'clearing' | 'over'
       clearingRows: [],
       clearTimer: 0,
@@ -52,6 +57,7 @@
     let lockResets = 0;
     let lowestY = 0;
     let lastRotation = null;     // { kick } — null once the piece moves/falls
+    let pendingEffects = [];     // scheduled sim effects [{kind, atFrame, ...}]
 
     function refillQueue() {
       while (state.queue.length < 7) state.queue.push(bag.next());
@@ -208,7 +214,9 @@
 
       const prevLevel = state.level;
       state.lines += n;
-      state.level = state.startLevel + Math.floor(state.lines / K.LINES_PER_LEVEL);
+      if (cfg.levelMode === 'lines') {
+        state.level = state.startLevel + Math.floor(state.lines / K.LINES_PER_LEVEL);
+      }
 
       state.phase = 'clearing';
       state.clearingRows = rows;
@@ -238,10 +246,84 @@
       if (topped) gameOver('garbage');
     }
 
+    // --- Sim effects (battle mode sabotage/upgrades) -------------------------
+    // Effects are scheduled at an absolute frame and applied inside step(), so
+    // a client predicting its own board and the server replaying it stay
+    // byte-identical as long as they schedule the same effects (which the
+    // server guarantees by picking the activation frame — see net/protocol.js).
+
+    function effectActive(kind) {
+      for (const e of state.effects) if (e.kind === kind) return e;
+      return null;
+    }
+
+    function scheduleEffect(eff) {
+      pendingEffects.push(eff);
+    }
+
+    /* Board-mutating effects wait for the 'falling' phase (injecting rows
+     * while clearingRows indexes are live would corrupt the collapse). */
+    function processPendingEffects() {
+      if (pendingEffects.length === 0) return;
+      const rest = [];
+      for (const eff of pendingEffects) {
+        if (eff.atFrame > state.frame) { rest.push(eff); continue; }
+        const needsBoard = eff.kind === 'garbage' || eff.kind === 'clear_bottom_row';
+        if (needsBoard && state.phase !== 'falling') { rest.push(eff); continue; }
+        applyEffectNow(eff);
+        if (state.phase === 'over') break;
+      }
+      pendingEffects = rest;
+    }
+
+    function nudgeActiveUp() {
+      const p = state.active;
+      if (!p) return;
+      let tries = 4;
+      while (tries-- > 0 && collides(p, 0, 0)) p.y--;
+      if (collides(p, 0, 0)) gameOver('blockout');
+    }
+
+    function applyEffectNow(eff) {
+      switch (eff.kind) {
+        case 'gravity_scale':
+          state.effects.push({ kind: eff.kind, until: state.frame + eff.durationFrames, data: { scale: eff.scale } });
+          break;
+        case 'invert_lr':
+          state.effects.push({ kind: eff.kind, until: state.frame + eff.durationFrames, data: {} });
+          break;
+        case 'hold_slots':
+          state.holdSlots = eff.slots;
+          break;
+        case 'clear_bottom_row': {
+          state.matrix.splice(K.ROWS - 1, 1);
+          state.matrix.unshift(new Array(K.COLS).fill(0));
+          nudgeActiveUp();
+          break;
+        }
+        case 'garbage': {
+          const topped = T.Board.addGarbage(state.matrix, eff.rows, eff.holeColumn);
+          nudgeActiveUp();
+          events.emit('garbage', { count: eff.rows });
+          if (topped) return gameOver('garbage');
+          break;
+        }
+      }
+      events.emit('effect', eff);
+    }
+
+    function expireEffects() {
+      if (state.effects.length === 0) return;
+      state.effects = state.effects.filter((e) => e.until === undefined || e.until > state.frame);
+    }
+
     // --- Public input API ----------------------------------------------------
     function move(dx) {
       const p = state.active;
       if (!p || state.phase !== 'falling') return false;
+      // Input Inversion lives in the sim (not the DOM) so the victim's own
+      // prediction and the server replay flip the same inputs identically.
+      if (effectActive('invert_lr')) dx = -dx;
       if (collides(p, dx, 0)) return false;
       p.x += dx;
       lastRotation = null;
@@ -293,16 +375,21 @@
       return true;
     }
 
-    function holdPiece() {
+    /* slot 0 = classic hold; slot 1 exists once Grid Expansion is bought.
+     * One hold action per spawned piece, shared across slots. */
+    function holdPiece(slot) {
+      const s = slot === 1 ? 1 : 0;
+      if (s === 1 && state.holdSlots < 2) return false;
       if (!state.canHold || !state.active || state.phase !== 'falling') return false;
       const cur = state.active.type;
-      const swap = state.hold;
-      state.hold = cur;
+      const swap = s === 1 ? state.hold2 : state.hold;
+      if (s === 1) state.hold2 = cur;
+      else state.hold = cur;
       state.canHold = false;
       state.stats.holds++;
       if (swap) spawn(swap);
       else spawn();
-      events.emit('hold', { held: cur, got: state.active ? state.active.type : null });
+      events.emit('hold', { held: cur, slot: s, got: state.active ? state.active.type : null });
       return true;
     }
 
@@ -315,6 +402,20 @@
     function step() {
       if (state.phase === 'over') return;
       state.frame++;
+
+      // Battle mode: the level (and therefore gravity) is a pure function of
+      // the frame — every player in the match rides the same ramp.
+      if (cfg.levelMode === 'timed') {
+        const ramp = 1 + Math.floor(state.frame / K.RAMP_FRAMES_PER_LEVEL);
+        if (ramp > state.level) {
+          state.level = ramp;
+          events.emit('levelup', { level: ramp });
+        }
+      }
+
+      expireEffects();
+      processPendingEffects();
+      if (state.phase === 'over') return;
 
       if (state.phase === 'clearing') {
         state.clearTimer--;
@@ -335,7 +436,9 @@
         return;
       }
 
-      const rowsPerFrame = 1 / (K.gravitySeconds(state.level) * K.FPS);
+      let rowsPerFrame = 1 / (K.gravitySeconds(state.level) * K.FPS);
+      const damp = effectActive('gravity_scale');
+      if (damp) rowsPerFrame *= damp.data.scale;
       gravityAcc += softDropping ? Math.max(rowsPerFrame * K.SOFT_DROP_FACTOR, 0.34) : rowsPerFrame;
 
       while (gravityAcc >= 1 && state.active) {
@@ -374,6 +477,9 @@
         matrix: T.Board.clone(state.matrix),
         active: state.active ? Object.assign({}, state.active) : null,
         hold: state.hold,
+        hold2: state.hold2,
+        holdSlots: state.holdSlots,
+        effects: state.effects.map((e) => ({ kind: e.kind, until: e.until })),
         next: state.queue.slice(0, 5),
         score: state.score,
         lines: state.lines,
@@ -389,6 +495,7 @@
       moveLeft: () => move(-1),
       moveRight: () => move(1),
       rotate, softDrop, hardDrop, holdPiece, receiveGarbage,
+      scheduleEffect,            // battle mode: sabotage/upgrade payloads
       cellsOf: (type, rot) => T.C.PIECES[type].rots[rot],
     };
   }

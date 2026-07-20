@@ -136,6 +136,11 @@
   };
   C.LINES_PER_LEVEL = 10;
 
+  // Battle mode: shared speed ramp — level is a pure function of the match
+  // frame (identical for every player), which is what forces matches to end
+  // now that passive garbage is gone (docs/GAME_DESIGN.md).
+  C.RAMP_FRAMES_PER_LEVEL = 1800;   // 30 s per level at 60 Hz
+
   // Attack table for future multiplayer (garbage lines sent).
   C.ATTACK = {
     normal: [0, 0, 1, 2, 4],

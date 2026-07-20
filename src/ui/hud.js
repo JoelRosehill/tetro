@@ -33,7 +33,14 @@
         toasts: document.getElementById('toasts'),
         banner: document.getElementById('banner'),
         muted: document.getElementById('hud-muted'),
+        hold2Box: document.getElementById('hold2-box'),
+        queueBlind: document.getElementById('queue-blind'),
       };
+    },
+
+    /* Queue Blind is a pure UI effect — the sim is untouched. */
+    setQueueBlind(on) {
+      if (el.queueBlind) el.queueBlind.hidden = !on;
     },
 
     reset() {
@@ -42,6 +49,8 @@
       lastHoldKey = '';
       el.banner.className = 'banner';
       el.toasts.innerHTML = '';
+      if (el.hold2Box) el.hold2Box.hidden = true;
+      this.setQueueBlind(false);
     },
 
     update(game, timeSec) {
@@ -71,10 +80,14 @@
         lastQueueKey = qk;
         T.Renderer.drawNext(st.queue);
       }
-      const hk = `${st.hold || ''}|${st.canHold ? 1 : 0}`;
+      const hk = `${st.hold || ''}|${st.hold2 || ''}|${st.canHold ? 1 : 0}|${st.holdSlots}`;
       if (hk !== lastHoldKey) {
         lastHoldKey = hk;
-        T.Renderer.drawHold(st.hold, st.canHold);
+        T.Renderer.drawHold(st.hold, st.canHold, 0);
+        if (st.holdSlots >= 2) {
+          el.hold2Box.hidden = false;
+          T.Renderer.drawHold(st.hold2, st.canHold, 1);
+        }
       }
     },
 

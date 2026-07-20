@@ -1,0 +1,63 @@
+/* ShopCatalog — server-owned prices and cooldowns.
+ * The client receives a copy in MATCH_START purely for display; every value is
+ * re-checked here on purchase, so a tampered client gains nothing.
+ *
+ * Tiers are expressed in multiples of C_base so the whole economy scales with
+ * one number (docs/GAME_DESIGN.md §"Balance risks"):
+ *   LOW = 3   MEDIUM = 8   HIGH = 20   (a Tetris pays 20 — exactly one High) */
+'use strict';
+
+const TIER = { LOW: 3, MEDIUM: 8, HIGH: 20 };
+
+/** cooldownFrames at 60 Hz. Cooldowns, not price, are what stop Low-tier spam. */
+const ABILITIES = [
+  {
+    id: 'line_excavator', name: 'Line Excavator', category: 'self',
+    tier: 'LOW', tierMult: TIER.LOW, cooldownFrames: 240, hotkey: 'Digit1',
+    blurb: 'Destroy your bottom row',
+  },
+  {
+    id: 'gravity_dampener', name: 'Gravity Dampener', category: 'self',
+    tier: 'MEDIUM', tierMult: TIER.MEDIUM, cooldownFrames: 900, hotkey: 'Digit2',
+    blurb: '-30% fall speed, 10s',
+  },
+  {
+    id: 'grid_expansion', name: 'Grid Expansion', category: 'self',
+    tier: 'HIGH', tierMult: TIER.HIGH, cooldownFrames: 0, oncePerMatch: true, hotkey: 'Digit3',
+    blurb: '2nd hold slot, forever',
+  },
+  {
+    id: 'queue_blind', name: 'Queue Blind', category: 'attack',
+    tier: 'LOW', tierMult: TIER.LOW, cooldownFrames: 420, hotkey: 'Digit4',
+    blurb: 'Blind their queue, 5s',
+  },
+  {
+    id: 'input_inversion', name: 'Input Inversion', category: 'attack',
+    tier: 'MEDIUM', tierMult: TIER.MEDIUM, cooldownFrames: 900, hotkey: 'Digit5',
+    blurb: 'Swap their L/R, 3s',
+  },
+  {
+    id: 'garbage_nuke', name: 'Garbage Nuke', category: 'attack',
+    tier: 'HIGH', tierMult: TIER.HIGH, cooldownFrames: 600, hotkey: 'Digit6',
+    blurb: '4 garbage lines into target',
+  },
+];
+
+function buildCatalog(cBase) {
+  const map = new Map();
+  for (const a of ABILITIES) {
+    map.set(a.id, Object.assign({}, a, { cost: a.tierMult * cBase }));
+  }
+  return map;
+}
+
+/** Display copy sent to clients (same numbers; server still re-validates). */
+function catalogForClient(catalog) {
+  return Array.from(catalog.values()).map((a) => ({
+    id: a.id, name: a.name, category: a.category, cost: a.cost,
+    cooldownFrames: a.cooldownFrames, hotkey: a.hotkey, blurb: a.blurb,
+    tier: a.tier, oncePerMatch: !!a.oncePerMatch,
+  }));
+}
+
+module.exports = { TIER, ABILITIES, buildCatalog, catalogForClient };

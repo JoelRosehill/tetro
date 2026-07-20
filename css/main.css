@@ -27,6 +27,11 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* The UA's [hidden] rule is display:none at the lowest specificity, so any
+ * `display: flex/grid` on a component silently defeats it. Battle-mode panels
+ * are toggled via the hidden attribute, so this has to win. */
+[hidden] { display: none !important; }
+
 html, body { height: 100%; }
 
 body {

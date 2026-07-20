@@ -9,7 +9,7 @@
 
   const Screens = {
     init() {
-      ['menu', 'pause', 'gameover', 'settings', 'countdown'].forEach((id) => {
+      ['menu', 'pause', 'gameover', 'settings', 'countdown', 'lobby', 'standings'].forEach((id) => {
         overlays[id] = document.getElementById(`screen-${id}`);
       });
     },

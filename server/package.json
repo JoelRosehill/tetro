@@ -1,0 +1,17 @@
+{
+  "name": "tetro-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Authoritative game server for Tetro Battle",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node ../tests/server.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

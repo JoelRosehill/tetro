@@ -1,17 +1,25 @@
-# TETRIS — Neon Arcade
+# TETRIS — Neon Arcade + Battle
 
 A browser Tetris built for juice: modern guideline rules, neon-glow visuals,
-particle effects, procedural sound, and an architecture deliberately shaped for
-the features coming next (multiplayer battles, a cosmetics shop, abilities).
+particle effects, and procedural sound — plus **Battle mode**, a
+last-man-standing multiplayer format where clearing lines earns currency you
+spend in a live sabotage shop.
 
 ## Play it
 
-No build step, no dependencies. Either:
+**Solo** needs nothing at all — open [index.html](index.html) in a browser
+(double-click works; the client is dependency-free and runs from `file://`).
 
-- **Just open [index.html](index.html) in a browser** (double-click works — the
-  game uses classic scripts specifically so `file://` is fine), or
-- serve the folder for a nicer URL: `python3 -m http.server` then visit
-  `http://localhost:8000` (or use the VS Code *Live Server* extension).
+**Battle** needs the game server:
+
+```bash
+cd server && npm install     # one dependency: ws
+node index.js                # → http://localhost:8080
+```
+
+Open that URL in two windows, click **Battle Online**, name yourself, and both
+players hit **Ready Up**. The server also hosts the client, so solo play works
+from the same URL.
 
 ### Controls
 
@@ -23,9 +31,46 @@ No build step, no dependencies. Either:
 | Z / X / ↑ | Rotate CCW / CW / CW |
 | A | Rotate 180° |
 | C / Shift | Hold |
-| P / Esc | Pause |
+| P / Esc | Pause (solo only — battles never pause) |
 | M | Mute |
-| R | Restart |
+| R | Restart (solo only) |
+| **1**–**6** | Buy shop ability (battle) |
+| **Tab** | Cycle attack target (battle) |
+| **V** | Second hold slot, once Grid Expansion is bought |
+
+## Battle mode
+
+Last player standing. **Passive garbage is removed entirely** — clearing lines
+never automatically attacks anyone. Every interaction goes through the economy,
+so each clear is a decision: bank it, or spend it to survive the shared speed
+ramp that accelerates for everyone as the match runs.
+
+**Earning** (`C_base` defaults to 100):
+
+| Clear | Payout |
+|---|---|
+| 1 line | `1 × C_base` |
+| 2 lines | `2 × C_base` |
+| 3 lines | `3 × C_base` |
+| **4 lines (Tetris)** | **`20 × C_base`** — a 5× bonus, the reason to risk stacking |
+
+**Spending** (hotkeys `1`–`6`, no menus, mid-drop):
+
+| # | Ability | Cost | Effect |
+|---|---|---|---|
+| 1 | Line Excavator | `3×` | Destroys your bottom row (earns nothing — no currency printing) |
+| 2 | Gravity Dampener | `8×` | −30% fall speed for 10s |
+| 3 | Grid Expansion | `20×` | Permanent second hold slot |
+| 4 | Queue Blind | `3×` | Blacks out a target's next queue for 5s |
+| 5 | Input Inversion | `8×` | Swaps a target's left/right for 3s |
+| 6 | Garbage Nuke | `20×` | 4 garbage lines with one random hole into a target |
+
+One Tetris buys exactly one high-tier attack. The classic combo — Input
+Inversion into Garbage Nuke — costs `28 × C_base`.
+
+Design rationale, balance risks and open questions:
+[docs/GAME_DESIGN.md](docs/GAME_DESIGN.md). System architecture:
+[docs/MULTIPLAYER_ARCHITECTURE.md](docs/MULTIPLAYER_ARCHITECTURE.md).
 
 ### Rules implemented
 
@@ -60,10 +105,23 @@ src/
     fx.js             particles, screen shake, flashes, drop trails
   ui/
     hud.js            score/level/stats panels, banners, toasts
-    screens.js        menu / pause / game over / settings / countdown
+    screens.js        menu / pause / game over / settings / lobby / standings
+    shop.js           live shop panel: hotkeys, wallet, cooldowns
+    opponents.js      opponent mini-boards + target selection
   net/
-    protocol.js       multiplayer message contract (design doc, v1)
-    adapter.js        NetAdapter interface + LocalAdapter (no-op today)
+    protocol.js       wire protocol (message types, actions, timing bounds)
+    client.js         WebSocket client with batching + reconnect
+    session.js        battle session: prediction, effects, purchases
+    adapter.js        transport seam (LocalAdapter for solo)
+server/               authoritative game server (Node, depends only on ws)
+  index.js            static hosting + WebSocket gateway
+  room.js             one match: authoritative sims, eliminations, broadcasts
+  economy.js          wallets + payout math (the money is only minted here)
+  payload.js          purchase validation + sabotage execution
+  catalog.js          server-owned prices and cooldowns
+docs/
+  GAME_DESIGN.md              rules, economy, balance risks
+  MULTIPLAYER_ARCHITECTURE.md topology, protocols, module contracts
 ```
 
 ## Adding your own assets
@@ -83,25 +141,43 @@ that registry is where purchased cosmetics would plug in. Block rendering
 styles work the same way in
 [src/render/blockstyles.js](src/render/blockstyles.js).
 
-## Multiplayer readiness (why the code is shaped like this)
+## How the multiplayer works
 
-1. **Deterministic core** — `src/core/game.js` uses a seeded RNG and steps at a
-   fixed 60 Hz; *seed + ordered (frame, action) pairs fully define a game*.
-   Two clients given the same seed can mirror each other exactly.
-2. **Frame-accurate input** — `src/engine/input.js` emits actions on simulation
-   frames, so the local action stream can be broadcast as-is.
-3. **Events, not calls** — everything the sim does is announced via events;
-   a network layer subscribes exactly like the renderer does today.
-4. **Garbage economy already in the sim** — `game.receiveGarbage(n)`, the
-   `attack` field on every clear, and an attack table in constants.
-5. **Opponent views** — `Renderer.drawMiniBoard(ctx, snapshot, cellSize)`
-   renders any `game.snapshot()` at any size; the hidden `#opponents` container
-   in index.html is where those boards will mount.
-6. **Transport seam** — swap `T.net = new LocalAdapter()` for a
-   `WebSocketAdapter` (sketched in [src/net/adapter.js](src/net/adapter.js));
-   message shapes are specified in [src/net/protocol.js](src/net/protocol.js).
+**Authoritative replay.** The server runs the *same* deterministic core the
+browser runs, once per player. Clients stream frame-stamped actions; the server
+replays them on its own simulation. Because the core is deterministic (same
+seed + same actions ⇒ same board), the server's board *is* the client's board,
+so prediction feels instant while the server stays the only authority.
+
+What that buys, concretely:
+
+1. **No outcome trust.** There is no "I cleared 4 lines" message in the
+   protocol. Clears, top-outs and payouts are computed by the server's own
+   simulation, so score and currency fraud aren't validated against — they're
+   unrepresentable.
+2. **No timing exploits.** Client frames are capped against the wall clock, so
+   you can't run fast; starved simulations are force-advanced, so you can't
+   stall to dodge the speed ramp.
+3. **Frame-aligned sabotage.** Effects carry an absolute activation frame ~500ms
+   out, so the server and the victim's predicting client apply them on the same
+   tick. That delay doubles as the "INCOMING" warning window.
+4. **Input Inversion lives in the simulation**, not the DOM — inverting keys at
+   the browser layer would desync the victim's own prediction.
+5. **Server-owned randomness.** Piece seeds and garbage hole columns come from
+   the server; clients never roll anything that touches the simulation.
+6. **Atomic wallets.** Each match is a single-threaded actor, so the
+   check-and-deduct in `tryDebit` has no interleaving point — a purchase burst
+   can't overdraw. Purchases are nonce-idempotent, so a duplicated packet can't
+   double-charge.
 
 ## Tests
 
-Core logic runs headless: `node tests/run.js` exercises the bag randomizer,
-SRS kicks, line clears, T-spin detection, scoring, and determinism.
+```bash
+node tests/run.js          # 34 assertions: SRS kicks, T-spins, scoring, determinism
+node tests/battle.test.js  # 69 assertions: economy, effects, purchase validation,
+                           #   payout wiring, and a real two-client match over WS
+```
+
+`tests/battle.test.js` spawns an actual server and plays a full match against
+it, so the WebSocket layer, authoritative replay, and elimination flow are all
+covered rather than mocked.

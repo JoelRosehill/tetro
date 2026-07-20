@@ -125,6 +125,28 @@
     countdown: () => tone({ f0: 440, dur: 0.08, type: 'square', gain: 0.12 }),
     go: () => tone({ f0: 880, dur: 0.18, type: 'square', gain: 0.14 }),
     click: () => tone({ f0: 600, f1: 500, dur: 0.03, type: 'triangle', gain: 0.08 }),
+
+    // --- Battle mode ---
+    purchase: () => {
+      arp([660, 880, 1170], 0.045, { type: 'triangle', gain: 0.13 });
+      noise({ dur: 0.14, gain: 0.06, cutoff: 6000, hp: true });
+    },
+    deny: () => tone({ f0: 200, f1: 120, dur: 0.12, type: 'sawtooth', gain: 0.11 }),
+    /* Rising siren: an attack is inbound and will land in ~500ms. */
+    incoming: () => {
+      tone({ f0: 300, f1: 900, dur: 0.42, type: 'sawtooth', gain: 0.13 });
+      tone({ f0: 302, f1: 906, dur: 0.42, type: 'sawtooth', gain: 0.09 });
+    },
+    /* Your attack landed on someone else. */
+    attackSent: () => arp([880, 660, 440], 0.05, { type: 'square', gain: 0.11 }),
+    ko: () => {
+      arp([523, 659, 784, 1047], 0.07, { gain: 0.15 });
+      noise({ dur: 0.4, gain: 0.09, cutoff: 5000, hp: true, when: 0.1 });
+    },
+    victory: () => {
+      arp([523, 659, 784, 1047, 1319], 0.11, { gain: 0.17, dur: 0.4 });
+      noise({ dur: 0.8, gain: 0.1, cutoff: 7000, hp: true, when: 0.2 });
+    },
   };
 
   // --- Music: Korobeiniki, A minor ------------------------------------------

@@ -8,16 +8,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/battle.css" />
 </head>
 <body>
   <canvas id="bg" aria-hidden="true"></canvas>
 
   <div id="app">
     <main id="stage">
+      <!-- Battle mode: opponents' live boards (hidden in solo play) -->
+      <div id="opponents" class="opp-rail" aria-label="Opponent boards" hidden></div>
+
       <aside class="panel panel-left" aria-label="Hold and statistics">
         <section class="hud-box">
           <h2>Hold</h2>
           <canvas id="hold" aria-label="Held piece"></canvas>
+        </section>
+        <section class="hud-box" id="hold2-box" hidden>
+          <h2>Hold II <span class="hint">V</span></h2>
+          <canvas id="hold2" aria-label="Second held piece"></canvas>
         </section>
         <section class="hud-box stats">
           <h2>Stats</h2>
@@ -52,13 +60,26 @@
         </section>
         <section class="hud-box next-box">
           <h2>Next</h2>
-          <canvas id="next" aria-label="Upcoming pieces"></canvas>
+          <div id="next-wrap">
+            <canvas id="next" aria-label="Upcoming pieces"></canvas>
+            <div id="queue-blind" hidden><span>BLIND</span></div>
+          </div>
         </section>
         <span id="hud-muted" class="badge badge-muted" hidden>MUTED</span>
       </aside>
 
-      <!-- Future multiplayer: opponents' mini-boards mount here. -->
-      <div id="opponents" hidden></div>
+      <!-- Battle mode: the live shop, always visible, no pausing -->
+      <aside id="shop" class="panel shop-panel" aria-label="Sabotage shop" hidden>
+        <div class="shop-head">
+          <h2>Shop</h2>
+          <div class="wallet"><span class="wallet-mark">¢</span><span id="shop-wallet">0</span></div>
+        </div>
+        <div class="shop-target-row">
+          <span class="shop-target-label">Target <kbd>Tab</kbd></span>
+          <span id="shop-target" class="none">—</span>
+        </div>
+        <div id="shop-items" class="shop-items"></div>
+      </aside>
     </main>
   </div>
 
@@ -69,7 +90,8 @@
       <p class="subtitle">NEON ARCADE</p>
       <p class="menu-best">Best <strong id="menu-highscore">0</strong></p>
       <div class="menu-actions">
-        <button id="btn-start" class="btn btn-primary">Start Game</button>
+        <button id="btn-start" class="btn btn-primary">Solo Game</button>
+        <button id="btn-battle" class="btn btn-battle">Battle Online</button>
         <button id="btn-settings" class="btn">Settings</button>
       </div>
       <details class="controls">
@@ -160,6 +182,37 @@
     <div class="countdown-num" aria-live="assertive">3</div>
   </div>
 
+  <div id="screen-lobby" class="screen">
+    <div class="screen-panel">
+      <h2 class="screen-title">Battle Lobby</h2>
+      <p id="lobby-status" class="lobby-status">Connecting…</p>
+      <div class="lobby-name">
+        <label for="lobby-nick">Name</label>
+        <input id="lobby-nick" type="text" maxlength="16" placeholder="Player" autocomplete="off" />
+      </div>
+      <ul id="lobby-players" class="lobby-players"></ul>
+      <p class="lobby-hint">Match starts when everyone is ready. Minimum 2 players.</p>
+      <div class="menu-actions">
+        <button id="btn-ready" class="btn btn-primary">Ready Up</button>
+        <button id="btn-lobby-leave" class="btn">Leave</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-standings" class="screen">
+    <div class="screen-panel">
+      <h2 class="screen-title" id="standings-title">Match Over</h2>
+      <ol id="standings-list" class="standings"></ol>
+      <div class="menu-actions">
+        <button id="btn-rematch" class="btn btn-primary">Back to Lobby</button>
+        <button id="btn-standings-menu" class="btn">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Battle mode: incoming-attack warnings and KO feed -->
+  <div id="battle-feed" aria-live="polite"></div>
+
   <!-- Core (deterministic sim — no DOM) -->
   <script src="src/core/constants.js"></script>
   <script src="src/core/rng.js"></script>
@@ -179,9 +232,13 @@
   <!-- UI -->
   <script src="src/ui/hud.js"></script>
   <script src="src/ui/screens.js"></script>
-  <!-- Networking scaffold (inactive in single player) -->
+  <script src="src/ui/shop.js"></script>
+  <script src="src/ui/opponents.js"></script>
+  <!-- Networking (battle mode) -->
   <script src="src/net/protocol.js"></script>
   <script src="src/net/adapter.js"></script>
+  <script src="src/net/client.js"></script>
+  <script src="src/net/session.js"></script>
   <!-- User assets (optional overrides) -->
   <script src="assets/manifest.js"></script>
   <!-- Bootstrap -->

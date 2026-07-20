@@ -15,10 +15,15 @@
     rotateCCW: ['KeyZ', 'ControlLeft', 'ControlRight'],
     rotate180: ['KeyA'],
     hold: ['KeyC', 'ShiftLeft', 'ShiftRight'],
+    hold2: ['KeyV'],                 // second slot (Grid Expansion, battle mode)
     pause: ['Escape', 'KeyP'],
     restart: ['KeyR'],
     mute: ['KeyM'],
   };
+
+  /* Battle-mode keys handled outside the gameplay action stream. */
+  const SHOP_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
+  const TARGET_KEY = 'Tab';
 
   function actionFor(code) {
     for (const action in BINDINGS) {
@@ -31,6 +36,7 @@
     let game = null;
     let enabled = false;          // gameplay keys active?
     let onSystem = () => {};      // pause/restart/mute — always active
+    let shopHandler = null;       // battle mode only; null in solo play
 
     const held = Object.create(null);
     const queue = [];             // one-shot presses captured since last tick
@@ -42,6 +48,14 @@
       // Let form controls (settings sliders, selects, buttons) keep their
       // native keyboard behavior.
       if (e.target instanceof Element && e.target.closest('input, select, textarea, button, summary')) return;
+
+      // Battle-mode keys: shop hotkeys and target cycling. Tab is intercepted
+      // here so it selects a target instead of moving DOM focus mid-match.
+      if (shopHandler && !e.repeat) {
+        if (SHOP_KEYS.includes(e.code)) { e.preventDefault(); shopHandler('buy', e.code); return; }
+        if (e.code === TARGET_KEY) { e.preventDefault(); shopHandler('target'); return; }
+      }
+
       const action = actionFor(e.code);
       if (!action) return;
       if (['pause', 'restart', 'mute'].includes(action)) {
@@ -80,7 +94,8 @@
         else if (a === 'rotateCCW') game.rotate(-1);
         else if (a === 'rotate180') game.rotate(2);
         else if (a === 'hardDrop') game.hardDrop();
-        else if (a === 'hold') game.holdPiece();
+        else if (a === 'hold') game.holdPiece(0);
+        else if (a === 'hold2') game.holdPiece(1);
       }
 
       // Horizontal movement with DAS/ARR.
@@ -120,6 +135,8 @@
       setGame(g) { game = g; reset(); },
       setEnabled(v) { enabled = v; if (!v) reset(); },
       setSystemHandler(fn) { onSystem = fn; },
+      /* Pass null to leave battle mode. */
+      setShopHandler(fn) { shopHandler = fn; },
       BINDINGS,
     };
   }
