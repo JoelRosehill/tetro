@@ -137,7 +137,7 @@
         x0: rc(),                        // start position, 0..1 of the loop span
         y: 0.05 + rc() * 0.28,           // top sky band
         scale: 0.55 + rc() * 0.55,       // relative width
-        speed: 5 + rc() * 12,            // px/sec drift
+        speed: 3 + rc() * 5,             // px/sec — gentle, slower than the city
         alpha: 0.5 + rc() * 0.4,         // fainter = further away
       });
     }
@@ -457,7 +457,10 @@
           const cw = w * 0.3 * c.scale;
           const ch = cw * (cloud.height / cloud.width);
           const span = w + cw;                       // wrap off-screen → off-screen
-          const x = ((c.x0 * span + timeSec * c.speed) % span) - cw;
+          // Clouds drift LEFT (the city scrolls right) so the two layers move
+          // against each other for parallax. Extra +span keeps the modulo
+          // positive as time grows.
+          const x = (((c.x0 * span - timeSec * c.speed) % span) + span) % span - cw;
           ctx.globalAlpha = c.alpha;
           ctx.drawImage(cloud, x, c.y * h, cw, ch);
         }
