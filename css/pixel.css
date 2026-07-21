@@ -347,3 +347,17 @@ body[data-chrome="pixel"] .hero-arrow {
   box-shadow: inset 3px 3px 0 rgba(255,255,255,0.2), inset -3px -3px 0 rgba(0,0,0,0.5);
 }
 body[data-chrome="pixel"] .hero-dot { border-radius: 0; }
+
+/* Difficulty picker, pixel chrome. */
+body[data-chrome="pixel"] .diff-btn {
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  border-radius: 0;
+  border: none;
+  padding: 8px 10px;
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,0.18), inset -2px -2px 0 rgba(0,0,0,0.45);
+}
+body[data-chrome="pixel"] .diff-btn:hover { transform: none; }
+body[data-chrome="pixel"] .diff-btn.is-on {
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,0.4), inset -2px -2px 0 rgba(0,0,0,0.35);
+}

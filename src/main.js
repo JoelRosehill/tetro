@@ -15,6 +15,7 @@
     ghost: true,
     effects: !prefersReduced,
     music: true,
+    botDifficulty: 'normal',
     volumes: { master: 0.8, sfx: 0.9, music: 0.5 },
   };
 
@@ -328,6 +329,43 @@
       .catch(() => setLobbyStatus('Could not reach the server. Run: node server/index.js', 'err'));
   }
 
+  /* Practice battle against a local AI. Uses the same battle chrome and the
+   * same session interface as online play — the only difference is that
+   * T.BotMatch referees locally instead of a server. */
+  function startBotBattle() {
+    mode = 'battle';
+    if (net) { net.disconnect(); net = null; }
+
+    let nick = 'You';
+    try { nick = localStorage.getItem('tetris.nick') || 'You'; } catch {}
+
+    session = T.BotMatch({
+      difficulty: settings.botDifficulty,
+      playerName: nick,
+      onCountdown: () => {
+        T.Screens.cancelCountdown();
+        T.Screens.hide();
+        T.Screens.countdown(() => {});     // visual only; the match self-starts
+      },
+      onMatchStart: onBattleStart,
+      onWallet: () => shop.refresh(),
+      onPurchaseResult: (p) => shop.onResult(p),
+      onEffect: onBattleEffect,
+      onBoards: (p) => opponents.update(p.boards),
+      onEliminated: onBattleEliminated,
+      onMatchEnd: onBattleEnd,
+    });
+
+    shop = T.ShopUi();
+    shop.init($('shop'));
+    opponents = T.Opponents();
+    opponents.init($('opponents'), session, () => {
+      T.Audio.play('click');               // single opponent: nothing to cycle
+    });
+
+    session.start();
+  }
+
   function sendHello() {
     const name = ($('lobby-nick').value || '').trim() || 'Player';
     try { localStorage.setItem('tetris.nick', name); } catch {}
@@ -458,6 +496,7 @@
     const me = p.standings.find((s) => s.id === session.you);
     const won = me && me.placement === 1;
     if (won) T.Audio.play('victory');
+    $('btn-rematch').textContent = session.isLocal ? 'Rematch' : 'Back to Lobby';
     $('standings-title').textContent = won ? 'Victory' : 'Match Over';
     $('standings-title').className = `screen-title ${won ? '' : 'danger'}`;
     const ol = $('standings-list');
@@ -476,6 +515,7 @@
 
   function leaveBattle() {
     if (net) { net.send('leave', {}); net.disconnect(); net = null; }
+    if (session && session.quit) session.quit();   // stop a local bot match
     session = null;
     mode = 'solo';
     game = null;
@@ -628,6 +668,13 @@
       launch: () => { T.Screens.hide(); startGame(); },
     },
     {
+      id: 'bot', tag: 'vs Computer', name: 'Bot Battle',
+      blurb: 'Same sabotage economy, against an AI that buys and attacks back.',
+      accent: '#8ee36b', preview: { garbage: true },
+      difficulty: true,                    // renders the difficulty picker
+      launch: () => startBotBattle(),
+    },
+    {
       id: 'battle', tag: 'Multiplayer', name: 'Battle Royale',
       blurb: 'Earn credits, buy sabotage, be the last stack standing.',
       accent: '#ff5c8a', preview: { garbage: true },
@@ -661,10 +708,34 @@
           <span class="hero-tag">${m.tag}</span>
           <h2 class="hero-name">${m.name}</h2>
           <p class="hero-blurb">${m.blurb}</p>
+          ${m.difficulty ? '<div class="hero-diff" role="group" aria-label="Bot difficulty"></div>' : ''}
           <button class="hero-play" type="button">PLAY <span aria-hidden="true">▸</span></button>
         </div>`;
       track.appendChild(slide);
       slides.push(slide);
+
+      // Difficulty picker (bot mode). Persisted, so it survives a reload.
+      const diffWrap = slide.querySelector('.hero-diff');
+      if (diffWrap) {
+        const D = T.BotMatch.DIFFICULTY;
+        ['easy', 'normal', 'hard', 'insane'].forEach((key) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'diff-btn' + (settings.botDifficulty === key ? ' is-on' : '');
+          b.dataset.diff = key;
+          b.textContent = D[key].label;
+          b.title = `${D[key].label} — ${D[key].botName}`;
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            settings.botDifficulty = key;
+            saveSettings();
+            diffWrap.querySelectorAll('.diff-btn').forEach((x) =>
+              x.classList.toggle('is-on', x.dataset.diff === key));
+            T.Audio.play('click');
+          });
+          diffWrap.appendChild(b);
+        });
+      }
 
       previews.push(T.Preview(slide.querySelector('.hero-preview'), m.preview || {}));
 
@@ -748,7 +819,11 @@
       net.send('ready', { ready: !(me && me.ready) });
     });
     click('btn-lobby-leave', leaveBattle);
-    click('btn-rematch', () => { T.Screens.show('lobby'); setBattleChrome(false); appState = 'menu'; });
+    click('btn-rematch', () => {
+      // Local bot matches have no lobby — rematch straight away.
+      if (session && session.isLocal) { T.Screens.hide(); startBotBattle(); return; }
+      T.Screens.show('lobby'); setBattleChrome(false); appState = 'menu';
+    });
     click('btn-standings-menu', leaveBattle);
     $('lobby-nick').addEventListener('change', () => {
       if (net && net.connected) sendHello();
@@ -769,7 +844,12 @@
       if (appState === 'playing') {
         input.tick();
         game.step();
+        // Bot battles are refereed locally: advance the opponent + match logic
+        // right after the player's own step so both sims share the tick.
+        if (session && session.stepLocal) session.stepLocal();
         playTime += 1 / 60;
+      } else if (appState === 'spectating' && session && session.stepLocal) {
+        session.stepLocal();               // keep watching the bot after a top-out
       }
     },
     render(dt) {

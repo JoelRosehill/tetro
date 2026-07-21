@@ -9,51 +9,6 @@
 (function (T) {
   'use strict';
 
-  const WEIGHTS = { agg: -0.51, lines: 0.76, holes: -0.36, bump: -0.18 };
-
-  function evaluate(m) {
-    const rows = m.length, cols = m[0].length;
-    const heights = new Array(cols).fill(0);
-    for (let x = 0; x < cols; x++) {
-      for (let y = 0; y < rows; y++) { if (m[y][x]) { heights[x] = rows - y; break; } }
-    }
-    let agg = 0; for (const h of heights) agg += h;
-    let holes = 0;
-    for (let x = 0; x < cols; x++) {
-      let seen = false;
-      for (let y = 0; y < rows; y++) { if (m[y][x]) seen = true; else if (seen) holes++; }
-    }
-    let bump = 0; for (let x = 0; x < cols - 1; x++) bump += Math.abs(heights[x] - heights[x + 1]);
-    let lines = 0; for (let y = 0; y < rows; y++) { if (m[y].every((c) => c)) lines++; }
-    return WEIGHTS.agg * agg + WEIGHTS.lines * lines + WEIGHTS.holes * holes + WEIGHTS.bump * bump;
-  }
-
-  /* Best (rotation, x) for `type` on `matrix`; null if nothing fits. */
-  function bestPlacement(matrix, type) {
-    const rots = T.C.PIECES[type].rots;
-    const cols = matrix[0].length;
-    let best = null, bestScore = -Infinity;
-    for (let rot = 0; rot < rots.length; rot++) {
-      const cells = rots[rot];
-      for (let px = -2; px <= cols; px++) {
-        let py = 0;                        // start at the top of the matrix
-        if (T.Board.collides(matrix, cells, px, py)) continue;  // column too tall / x out of bounds
-        while (!T.Board.collides(matrix, cells, px, py + 1)) py++;
-        const clone = matrix.map((r) => r.slice());
-        let ok = true;
-        for (const [cx, cy] of cells) {
-          const x = px + cx, y = py + cy;
-          if (y < 0 || x < 0 || x >= cols) { ok = false; break; }
-          clone[y][x] = type;
-        }
-        if (!ok) continue;
-        const score = evaluate(clone);
-        if (score > bestScore) { bestScore = score; best = { rot, x: px }; }
-      }
-    }
-    return best;
-  }
-
   function Preview(canvas, opts) {
     opts = opts || {};
     const ctx = canvas.getContext('2d');
@@ -87,7 +42,7 @@
       if (st.phase !== 'falling' || !st.active) return;
       const p = st.active;
       if (planFor !== p) {                 // new piece → think
-        plan = bestPlacement(st.matrix, p.type);
+        plan = T.Ai.bestPlacement(st.matrix, p.type, 0);
         planFor = p;
       }
       if (!plan) { game.hardDrop(); return; }

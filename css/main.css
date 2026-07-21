@@ -929,3 +929,34 @@ kbd {
     100% { opacity: 0; }
   }
 }
+
+/* --- Bot difficulty picker (hero slide) ------------------------------------- */
+
+.hero-diff {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.diff-btn {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: color 0.16s var(--ease), border-color 0.16s var(--ease),
+              background 0.16s var(--ease), transform 0.14s var(--ease-spring);
+}
+.diff-btn:hover { color: var(--ink); transform: translateY(-1px); }
+.diff-btn.is-on {
+  color: oklch(0.16 0.03 265);
+  background: var(--accent, var(--primary));
+  border-color: transparent;
+  box-shadow: 0 0 16px color-mix(in oklab, var(--accent, var(--primary)) 40%, transparent);
+}
+.diff-btn:focus-visible { outline: 2px solid var(--accent, var(--primary)); outline-offset: 2px; }

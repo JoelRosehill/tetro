@@ -51,6 +51,30 @@ the file system (the client is dependency-free and runs from `file://`).
 | **Tab** | Cycle attack target (battle) |
 | **V** | Second hold slot, once Grid Expansion is bought |
 
+## Bot Battle (vs computer — no server needed)
+
+Pick **Bot Battle** in the mode selector to play the full battle format against
+a local AI. Same economy, same six abilities, same last-standing win condition
+— but refereed entirely in your browser, so it needs no server and no second
+player. Good for practice and for testing changes.
+
+The bot is a real opponent, not a script: it plays with the same placement AI
+the menu previews use, earns credits from its own line clears, and spends them
+on the same shop you do — healing itself when its stack gets dangerous and
+attacking you when it's flush. You watch its board live in the opponent rail,
+and you can attack it back.
+
+| Difficulty | Bot | Blunder rate | Hands | Aggression |
+|---|---|---|---|---|
+| Easy | Bit | 38% | slow | low |
+| Normal | Byte | 20% | medium | medium |
+| Hard | Nibble | 8% | fast | high |
+| Insane | K.O. | 0% (optimal) | fastest | relentless |
+
+Difficulty is picked on the mode card and remembered. Note the bot is refereed
+*client-side*, so it is not cheat-proof — that's fine for practice; online
+battles still go through the authoritative server.
+
 ## Battle mode
 
 Last player standing. **Passive garbage is removed entirely** — clearing lines
@@ -190,6 +214,8 @@ What that buys, concretely:
 node tests/run.js          # 34 assertions: SRS kicks, T-spins, scoring, determinism
 node tests/battle.test.js  # 69 assertions: economy, effects, purchase validation,
                            #   payout wiring, and a real two-client match over WS
+node tests/bot.test.js     # 30 assertions: bot AI, difficulty tiers, local match
+                           #   refereeing, bot shop decisions, win condition
 ```
 
 `tests/battle.test.js` spawns an actual server and plays a full match against
