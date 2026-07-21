@@ -70,27 +70,7 @@
     }
     ctx.globalAlpha = 1;
 
-    // Moon, upper-right. Uses the sprite.moon image when present (a soft glow
-    // behind it), else falls back to a procedural crescent.
-    if (bg.moon) {
-      const moonImg = T.Assets.image('sprite.moon');
-      const mx = w * 0.8, my = h * 0.19;
-      const md = Math.max(64, h * 0.15);          // diameter
-      const glow = ctx.createRadialGradient(mx, my, md * 0.18, mx, my, md * 0.95);
-      glow.addColorStop(0, 'rgba(255,250,220,0.22)');
-      glow.addColorStop(1, 'rgba(255,250,220,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(mx, my, md * 0.95, 0, Math.PI * 2); ctx.fill();
-      if (moonImg) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(moonImg, mx - md / 2, my - md / 2, md, md * (moonImg.height / moonImg.width));
-      } else {
-        ctx.fillStyle = '#fdf6d8';
-        ctx.beginPath(); ctx.arc(mx, my, md / 2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = sky;                     // crescent bite
-        ctx.beginPath(); ctx.arc(mx + md * 0.25, my - md * 0.18, md * 0.46, 0, Math.PI * 2); ctx.fill();
-      }
-    }
+    // Moon is drawn in drawCity (on top of the backdrop), not baked here.
 
     // Skyscrapers: if the floor + roof sprites are loaded, the skyline is built
     // from them (stacked, tinted, scrolling — see makeSkyline) and NOT baked
@@ -183,9 +163,9 @@
   function makeSkyline(w, h, floorImg, roofImg) {
     const rows = [
       // Far row: smaller, dimmer, slower.
-      { seed: 0x51a3, wMin: 66, wMax: 104, fMin: 2, fMax: 4, speed: 5, alpha: 0.6, baseline: h * 0.99, bMin: 0.45, bMax: 0.8 },
+      { seed: 0x51a3, wMin: 66, wMax: 104, fMin: 2, fMax: 4, speed: 5, alpha: 0.5, baseline: h * 0.99, bMin: 0.45, bMax: 0.8 },
       // Near row: larger, brighter, faster.
-      { seed: 0x9c31, wMin: 96, wMax: 168, fMin: 2, fMax: 6, speed: 11, alpha: 1, baseline: h, bMin: 0.72, bMax: 1.25 },
+      { seed: 0x9c31, wMin: 96, wMax: 168, fMin: 2, fMax: 6, speed: 11, alpha: 0.5, baseline: h, bMin: 0.72, bMax: 1.25 },
     ];
     const built = [];
     for (const R of rows) {
@@ -441,25 +421,49 @@
     },
 
     /* Pixel-city backdrop. A user-supplied image at manifest key
-     * `bg.<themeId>` (e.g. bg.retro) replaces the procedural skyline entirely
-     * — see assets/manifest.js. Otherwise the offscreen skyline is blitted and
-     * a few windows twinkle on top. */
+     * `bg.<themeId>` (e.g. bg.retro) sits behind the dynamic city elements;
+     * otherwise the procedural offscreen skyline is blitted. Clouds,
+     * scrolling skyscrapers, moon, and twinkling windows draw on top. */
     drawCity(ctx, w, h, timeSec) {
       ctx.imageSmoothingEnabled = false;
 
+      // Always run makeCity to populate cityBuildings, cityClouds, cityWindows
+      // (needed regardless of whether a backdrop image replaces the buffer).
+      if (!cityBuffer || cityW !== w || cityH !== h) makeCity(w, h);
+
       const img = T.Assets.image('bg.' + theme.id) || T.Assets.image('bg.city');
       if (img) {
-        // cover-fit, nearest-neighbour so pixel art stays crisp.
         const scale = Math.max(w / img.width, h / img.height);
         const dw = img.width * scale, dh = img.height * scale;
         ctx.fillStyle = theme.background.skyBottom || '#000';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        return;
+      } else {
+        ctx.drawImage(cityBuffer, 0, 0, w, h);
       }
 
-      if (!cityBuffer || cityW !== w || cityH !== h) makeCity(w, h);
-      ctx.drawImage(cityBuffer, 0, 0, w, h);
+      // Moon — drawn on top of the backdrop image (or the procedural sky) when
+      // the theme has one. Uses the sprite.moon asset if available.
+      const bg = theme.background;
+      if (bg.moon) {
+        const moonImg = T.Assets.image('sprite.moon');
+        const mx = w * 0.7, my = h * 0.09;
+        const md = Math.max(64, h * 0.15);
+        const glow = ctx.createRadialGradient(mx, my, md * 0.18, mx, my, md * 0.95);
+        glow.addColorStop(0, 'rgba(255,250,220,0.22)');
+        glow.addColorStop(1, 'rgba(255,250,220,0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(mx, my, md * 0.95, 0, Math.PI * 2); ctx.fill();
+        if (moonImg) {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(moonImg, mx - md / 2, my - md / 2, md, md * (moonImg.height / moonImg.width));
+        } else {
+          ctx.fillStyle = '#fdf6d8';
+          ctx.beginPath(); ctx.arc(mx, my, md / 2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = bg.skyTop || '#141033';
+          ctx.beginPath(); ctx.arc(mx + md * 0.25, my - md * 0.18, md * 0.46, 0, Math.PI * 2); ctx.fill();
+        }
+      }
 
       // Drifting clouds across the upper sky (skipped if the asset is absent).
       const cloud = T.Assets.image('sprite.cloud');

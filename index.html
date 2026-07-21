@@ -19,6 +19,11 @@
   <link rel="stylesheet" href="css/pixel.css" />
 </head>
 <body data-chrome="pixel">
+  <div id="loading-screen">
+    <div class="loading-spinner"></div>
+    <p class="loading-text">Loading assets…</p>
+  </div>
+
   <canvas id="bg" aria-hidden="true"></canvas>
 
   <div id="app">
@@ -93,29 +98,40 @@
 
   <!-- Overlay screens -->
   <div id="screen-menu" class="screen active">
-    <div class="screen-panel menu-panel">
-      <h1 class="title">TETRIS</h1>
-      <p class="subtitle">ARCADE BATTLE</p>
-      <p class="menu-best">Best <strong id="menu-highscore">0</strong></p>
-      <div class="menu-actions">
-        <button id="btn-start" class="btn btn-primary">Solo Game</button>
-        <button id="btn-battle" class="btn btn-battle">Battle Online</button>
-        <button id="btn-settings" class="btn">Settings</button>
+    <div class="hero">
+      <header class="hero-top">
+        <h1 class="title">TETRO</h1>
+        <p class="menu-best">Best <strong id="menu-highscore">0</strong></p>
+      </header>
+
+      <!-- Full-screen mode selector. Slides are built in main.js from the
+           MODES data, each with its own live auto-played preview. -->
+      <div class="hero-stage">
+        <button class="hero-arrow hero-arrow-prev" id="hero-prev" aria-label="Previous mode">‹</button>
+        <div class="hero-track" id="hero-track" role="listbox" aria-label="Game modes"></div>
+        <button class="hero-arrow hero-arrow-next" id="hero-next" aria-label="Next mode">›</button>
       </div>
-      <details class="controls">
-        <summary>Controls</summary>
-        <div class="controls-grid">
-          <span><kbd>←</kbd><kbd>→</kbd></span><span>Move</span>
-          <span><kbd>↓</kbd></span><span>Soft drop</span>
-          <span><kbd>Space</kbd></span><span>Hard drop</span>
-          <span><kbd>Z</kbd> / <kbd>X</kbd>&hairsp;/&hairsp;<kbd>↑</kbd></span><span>Rotate</span>
-          <span><kbd>A</kbd></span><span>Rotate 180°</span>
-          <span><kbd>C</kbd> / <kbd>Shift</kbd></span><span>Hold</span>
-          <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause</span>
-          <span><kbd>M</kbd></span><span>Mute</span>
-          <span><kbd>R</kbd></span><span>Restart</span>
+
+      <div class="hero-bottom">
+        <div class="hero-dots" id="hero-dots" aria-hidden="true"></div>
+        <div class="menu-footer">
+          <button id="btn-settings" class="btn btn-muted">Settings</button>
+          <details class="controls">
+            <summary>Controls</summary>
+            <div class="controls-grid">
+              <span><kbd>←</kbd><kbd>→</kbd></span><span>Move</span>
+              <span><kbd>↓</kbd></span><span>Soft drop</span>
+              <span><kbd>Space</kbd></span><span>Hard drop</span>
+              <span><kbd>Z</kbd> / <kbd>X</kbd>&hairsp;/&hairsp;<kbd>↑</kbd></span><span>Rotate</span>
+              <span><kbd>A</kbd></span><span>Rotate 180°</span>
+              <span><kbd>C</kbd> / <kbd>Shift</kbd></span><span>Hold</span>
+              <span><kbd>P</kbd> / <kbd>Esc</kbd></span><span>Pause</span>
+              <span><kbd>M</kbd></span><span>Mute</span>
+              <span><kbd>R</kbd></span><span>Restart</span>
+            </div>
+          </details>
         </div>
-      </details>
+      </div>
     </div>
   </div>
 
@@ -242,6 +258,7 @@
   <script src="src/ui/screens.js"></script>
   <script src="src/ui/shop.js"></script>
   <script src="src/ui/opponents.js"></script>
+  <script src="src/ui/preview.js"></script>
   <!-- Networking (battle mode) -->
   <script src="src/net/protocol.js"></script>
   <script src="src/net/adapter.js"></script>

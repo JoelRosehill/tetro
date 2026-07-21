@@ -617,14 +617,131 @@
     T.Hud.setHighScore(scores.best);
   }
 
+  // --- Full-screen hero mode selector ---------------------------------------
+  // Each mode is a full-screen slide with its own live, auto-played preview.
+  // Data-driven: add a MODES entry and a slide appears automatically.
+  const MODES = [
+    {
+      id: 'solo', tag: 'Single Player', name: 'Classic Tetris',
+      blurb: 'Clear lines and chase your best. Endless, pure, yours.',
+      accent: '#3fd0f2',
+      launch: () => { T.Screens.hide(); startGame(); },
+    },
+    {
+      id: 'battle', tag: 'Multiplayer', name: 'Battle Royale',
+      blurb: 'Earn credits, buy sabotage, be the last stack standing.',
+      accent: '#ff5c8a', preview: { garbage: true },
+      launch: () => enterBattle(),
+    },
+  ];
+
+  let hero = null;
+
+  function initHero() {
+    const track = $('hero-track');
+    const dotsEl = $('hero-dots');
+    if (!track) return;
+    const slides = [], previews = [], dots = [];
+    let index = 0;
+
+    MODES.forEach((m, i) => {
+      const slide = document.createElement('section');
+      slide.className = 'hero-slide';
+      slide.style.setProperty('--accent', m.accent);
+      slide.setAttribute('role', 'option');
+      slide.innerHTML = `
+        <div class="hero-screen">
+          <div class="hero-screen-frame">
+            <canvas class="hero-preview"></canvas>
+            <div class="hero-scan" aria-hidden="true"></div>
+            <span class="hero-live"><i></i>LIVE</span>
+          </div>
+        </div>
+        <div class="hero-info">
+          <span class="hero-tag">${m.tag}</span>
+          <h2 class="hero-name">${m.name}</h2>
+          <p class="hero-blurb">${m.blurb}</p>
+          <button class="hero-play" type="button">PLAY <span aria-hidden="true">▸</span></button>
+        </div>`;
+      track.appendChild(slide);
+      slides.push(slide);
+
+      previews.push(T.Preview(slide.querySelector('.hero-preview'), m.preview || {}));
+
+      slide.querySelector('.hero-play').addEventListener('click', (e) => {
+        e.stopPropagation();
+        T.Audio.play('click');
+        m.launch();
+      });
+
+      const dot = document.createElement('button');
+      dot.className = 'hero-dot';
+      dot.type = 'button';
+      dot.setAttribute('aria-label', m.name);
+      dot.addEventListener('click', () => go(i));
+      dotsEl.appendChild(dot);
+      dots.push(dot);
+    });
+
+    function go(i, quiet) {
+      index = (i + MODES.length) % MODES.length;
+      track.style.transform = `translateX(${-index * 100}%)`;
+      slides.forEach((s, k) => s.classList.toggle('is-active', k === index));
+      dots.forEach((d, k) => d.classList.toggle('is-active', k === index));
+      $('screen-menu').style.setProperty('--accent', MODES[index].accent);
+      previews.forEach((p, k) => (k === index ? p.start() : p.stop()));
+      if (!quiet) T.Audio.play('move');
+    }
+
+    $('hero-prev').addEventListener('click', () => go(index - 1));
+    $('hero-next').addEventListener('click', () => go(index + 1));
+
+    // Trackpad / wheel — horizontal or vertical, debounced so one gesture = one step.
+    const stage = track.parentElement;
+    let wheelLock = 0;
+    stage.addEventListener('wheel', (e) => {
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (Math.abs(d) < 6) return;
+      const now = performance.now();
+      if (now < wheelLock) { e.preventDefault(); return; }
+      wheelLock = now + 380;
+      go(index + (d > 0 ? 1 : -1));
+      e.preventDefault();
+    }, { passive: false });
+
+    // Touch swipe.
+    let sx = 0, sy = 0, sw = false;
+    stage.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; sw = true; }, { passive: true });
+    stage.addEventListener('touchend', (e) => {
+      if (!sw) return; sw = false;
+      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+
+    hero = {
+      onKey(a) {
+        if (a === 'left') go(index - 1);
+        else if (a === 'right') go(index + 1);
+        else if (a === 'launch') { T.Audio.play('click'); MODES[index].launch(); }
+      },
+      resize() { previews.forEach((p) => p.resize()); },
+      step() { if (previews[index]) previews[index].step(); },
+      render() { if (previews[index]) previews[index].render(); },
+    };
+
+    go(0, true);
+    requestAnimationFrame(() => { hero.resize(); go(0, true); });
+  }
+
   // --- Buttons ---------------------------------------------------------------
   function initButtons() {
-    const click = (id, fn) => $(id).addEventListener('click', () => {
-      T.Audio.play('click');
-      fn();
-    });
-    click('btn-start', () => { T.Screens.hide(); startGame(); });
-    click('btn-battle', enterBattle);
+    const click = (id, fn) => {
+      const el = $(id);
+      if (el) el.addEventListener('click', () => {
+        T.Audio.play('click');
+        fn();
+      });
+    };
     click('btn-settings', () => openSettings('menu'));
     click('btn-ready', () => {
       const me = session && session.players.find((x) => x.id === session.you);
@@ -659,8 +776,19 @@
       bgTime += dt;
       const level = game ? game.state.level : 1;
       T.Renderer.drawBackground(bgTime, level);
-      const g = game || menuGame;
-      if (g) T.Renderer.drawBoard(g);
+
+      // On the mode-select screen, hide the gameplay stage and run the active
+      // slide's live preview.
+      const inMenu = T.Screens.current === 'menu';
+      document.body.classList.toggle('menu-open', inMenu);
+      if (inMenu && hero) {
+        hero.step();
+        hero.render();
+      } else {
+        const g = game || menuGame;
+        if (g) T.Renderer.drawBoard(g);
+      }
+
       T.Renderer.drawFx(dt);
       if (game) T.Hud.update(game, playTime);
       if (mode === 'battle' && session) {
@@ -671,7 +799,7 @@
   });
 
   // --- Boot ------------------------------------------------------------------
-  function boot() {
+  async function boot() {
     T.Hud.init();
     T.Screens.init();
     T.Renderer.init({
@@ -691,6 +819,7 @@
     applySettings();
     initSettingsUi();
     initButtons();
+    initHero();
     updateMenuBest();
 
     input.attach();
@@ -704,6 +833,16 @@
     window.addEventListener('resize', () => {
       T.Renderer.resize();
       redrawPreviews();
+      if (hero) hero.resize();
+    });
+
+    // Menu keyboard navigation (only while the mode-select screen is up).
+    window.addEventListener('keydown', (e) => {
+      if (T.Screens.current !== 'menu' || !hero) return;
+      if (e.target instanceof Element && e.target.closest('input, select, textarea, summary')) return;
+      if (e.code === 'ArrowLeft') { hero.onKey('left'); e.preventDefault(); }
+      else if (e.code === 'ArrowRight') { hero.onKey('right'); e.preventDefault(); }
+      else if (e.code === 'Enter') { hero.onKey('launch'); e.preventDefault(); }
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -711,13 +850,14 @@
       if (document.hidden && appState === 'playing' && mode === 'solo') pauseGame();
     });
 
-    // User-provided assets (images/audio/skins) load in the background and
-    // sprite caches refresh when they arrive.
-    T.Assets.init(window.TETRIS_ASSETS || {}).then(() => {
-      T.Renderer.setTheme(T.Themes.get(settings.theme));
-      redrawPreviews();
-    });
+    // Wait for user-provided assets to load, then dismiss the loading screen.
+    await T.Assets.init(window.TETRIS_ASSETS || {});
+    T.Renderer.setTheme(T.Themes.get(settings.theme));
+    redrawPreviews();
+    if (hero) hero.resize();
 
+    const ls = $('loading-screen');
+    if (ls) ls.classList.add('done');
     T.Screens.show('menu');
     loop.start();
   }

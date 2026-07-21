@@ -16,6 +16,9 @@
  *                           (replaces the procedural pixel city).
  *             'bg.city'   → background used by ANY city-kind theme as a
  *                           fallback if the theme-specific one is absent.
+ *             'game.solo' / 'game.battle' → card image in the game-select
+ *                           carousel (e.g. 'assets/bg/solo-card.png'). Falls
+ *                           back to a gradient + icon if absent.
  *           Recommended background size: 480×270 or 640×360 (16:9). It's
  *           drawn cover-fit with nearest-neighbour scaling, so small pixel
  *           art stays crisp. You can also add your own ids and read them
@@ -72,6 +75,8 @@
 
 globalThis.TETRIS_ASSETS = {
   images: {
+    // Full-screen background for the Retro theme (replaces procedural skyline).
+    'bg.retro': 'assets/bg/chatgpt-bg.png',
     // Drifting cloud sprite for the Retro theme's night sky (transparent PNG).
     'sprite.cloud': 'assets/bg/cloud.png',
     // Skyscraper pieces: a floor module (tiled vertically to varied heights)
