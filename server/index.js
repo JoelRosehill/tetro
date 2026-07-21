@@ -1,6 +1,6 @@
 /* Tetro Battle server: static file hosting + WebSocket game gateway.
  *
- *   node server/index.js        → http://localhost:8080
+ *   node server/index.js        → http://localhost:8090
  *
  * Static hosting is included so the whole game runs from one process; in
  * production you'd put the client on a CDN and keep only the WS endpoint here.
@@ -15,7 +15,7 @@ const path = require('path');
 const { WebSocketServer } = require('ws');
 const { Room } = require('./room');
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 8090;
 const ROOT = path.join(__dirname, '..');
 
 const MIME = {

@@ -275,7 +275,7 @@
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     // Served by our own Node server: same origin. Opened from file:// we
     // can't guess a host, so default to the local dev server.
-    if (location.protocol === 'file:') return 'ws://localhost:8080';
+    if (location.protocol === 'file:') return 'ws://localhost:8090';
     return `${proto}//${location.host}`;
   }
 

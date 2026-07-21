@@ -25,7 +25,7 @@ a different port.
 
 ```bash
 cd server && npm install     # one dependency: ws
-node index.js                # → http://localhost:8080
+node index.js                # → http://localhost:8090
 ```
 
 For **battle**, open that URL in two windows, click **Battle Online**, name

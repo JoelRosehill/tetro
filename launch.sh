@@ -12,7 +12,7 @@
 set -uo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PORT="${PORT:-8080}"
+PORT="${PORT:-8090}"
 URL="http://localhost:${PORT}"
 PIDFILE="/tmp/tetro-server-${PORT}.pid"
 
