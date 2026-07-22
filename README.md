@@ -63,6 +63,10 @@ shadows instead of soft blur, inverted title strips, and a tight navy / cyan /
 amber palette. It replaced an earlier chunky-bevel treatment that read as noisy
 by comparison — the point of this skin is restraint.
 
+The full visual law — palette, type rules, the one panel recipe, motion limits
+and a pre-ship checklist — is in
+[docs/PC98_STYLE_GUIDE.md](docs/PC98_STYLE_GUIDE.md).
+
 ## Progression: loadout, shop and coins
 
 Between loading and mode-select you land on your **Loadout** — the abilities
