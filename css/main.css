@@ -1196,6 +1196,8 @@ kbd {
   width: 100%;
   display: flex;
   justify-content: center;
+  /* the block wordmark is tall; keep it off the tile labels */
+  margin-bottom: clamp(14px, 4vh, 44px);
 }
 .home-logo {
   width: min(420px, 60vw);

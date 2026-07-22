@@ -76,7 +76,7 @@
 globalThis.TETRIS_ASSETS = {
   images: {
     // Brand logo (loading screen + menus). Swap this file to rebrand.
-    'brand.logo': 'assets/logo.svg',
+    'brand.logo': 'assets/ui/logo.png',
     // Home-screen button art. Each image already carries its own frame, so the
     // tile drops its border when one is present. Missing ones fall back to the
     // built-in SVG glyphs.
