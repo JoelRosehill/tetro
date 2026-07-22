@@ -1426,3 +1426,11 @@ kbd {
   box-shadow: none;
   background: none;
 }
+
+/* Brand line leads the home status strip; the counters trail it quietly. */
+.home-status .tagline {
+  color: var(--ink);
+  margin-right: var(--sp-2);
+  padding-right: var(--sp-3);
+  border-right: 1px solid var(--line);
+}

@@ -196,7 +196,10 @@
         const el = $('home-status');
         if (el) {
           const st = P.data.stats || {};
-          el.innerHTML = `EQUIPPED <b>${P.loadout.length}/${P.LOADOUT_MAX}</b>`
+          // Tagline leads; the counters trail it, so returning to the hub
+          // doesn't wipe the brand line off the screen.
+          el.innerHTML = `<span class="tagline">World&#39;s best tetris.</span>`
+            + ` EQUIPPED <b>${P.loadout.length}/${P.LOADOUT_MAX}</b>`
             + ` · ABILITIES <b>${P.data.owned.abilities.length}/${P.CATALOG.abilities.length}</b>`
             + ` · WINS <b>${st.wins || 0}</b>`;
         }
