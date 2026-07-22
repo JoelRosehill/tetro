@@ -143,6 +143,8 @@
         </button>
       </nav>
 
+      <p class="home-status" id="home-status">Select a mode to begin.</p>
+
       <div class="home-corner">
         <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
         <button id="tile-settings" class="tile-mini" aria-label="Settings">
@@ -159,13 +161,17 @@
         <img class="brand-logo hub-logo" src="assets/logo.svg" alt="Tetro" />
         <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
       </header>
-      <div class="hub-body">
+      <div class="hub-window">
+        <div class="win-bar"><span>RECORDS.DAT</span><span class="win-marks"><i></i><i></i></span></div>
+        <div class="hub-body">
         <div class="hub-head">
           <h2 class="hub-title">Global Stats</h2>
           <p class="hub-sub">Everything you've done so far.</p>
         </div>
         <dl class="stat-grid" id="stat-grid"></dl>
       </div>
+      </div>
+
       <div class="hub-actions">
         <button id="btn-stats-back" class="btn btn-primary">Back</button>
       </div>
@@ -180,13 +186,17 @@
         <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
       </header>
 
-      <div class="hub-body">
+      <div class="hub-window">
+        <div class="win-bar"><span>LOADOUT.SYS</span><span class="win-marks"><i></i><i></i></span></div>
+        <div class="hub-body">
         <div class="hub-head">
           <h2 class="hub-title">Your Loadout</h2>
           <p class="hub-sub">Pick the abilities you take into battle —
             <strong id="loadout-count">0/4</strong> equipped</p>
         </div>
         <div class="kit-grid" id="loadout-grid"></div>
+      </div>
+
       </div>
 
       <div class="hub-actions">
@@ -204,12 +214,16 @@
         <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
       </header>
 
-      <div class="hub-body">
+      <div class="hub-window">
+        <div class="win-bar"><span>SHOP.EXE</span><span class="win-marks"><i></i><i></i></span></div>
+        <div class="hub-body">
         <div class="hub-head">
           <h2 class="hub-title">Shop</h2>
           <p class="hub-sub">Earn coins by playing. Clear lines, win matches.</p>
         </div>
         <div id="shop-sections" class="shop-sections"></div>
+      </div>
+
       </div>
 
       <div class="hub-actions">

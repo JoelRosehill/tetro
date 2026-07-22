@@ -108,13 +108,16 @@ body[data-chrome="pixel"] .coin-pill {
 }
 
 /* Section headings read as PC-98 title strips: inverted, full-bleed. */
+/* Section tags hug their text: the window's title bar stays the dominant
+ * cyan element, and the page doesn't turn into stacked bars. */
 body[data-chrome="pixel"] .shop-section h3 {
+  display: inline-block;
   background: var(--accent);
   color: oklch(0.14 0.03 265);
   font-family: var(--font-pixel);
-  font-size: 0.5rem;
+  font-size: 0.46rem;
   letter-spacing: 0.04em;
-  padding: 6px 8px;
+  padding: 5px 9px;
   margin-bottom: var(--sp-2);
 }
 
@@ -249,3 +252,139 @@ body[data-chrome="pixel"] .load-bar {
 }
 body[data-chrome="pixel"] #load-fill { box-shadow: none; }
 body[data-chrome="pixel"] .load-status { font-size: 0.5rem; }
+
+/* ============================================================================
+ * Texture, window chrome and selection — the parts that make it read as an
+ * actual PC-98 program rather than a flat dark theme.
+ * ========================================================================== */
+
+body[data-chrome="pixel"] {
+  /* 2px checkerboard. Dithering is how the hardware faked shading with 16
+   * colours, so it's the period-correct answer to "flat fills feel sterile". */
+  --pc-dither: repeating-conic-gradient(
+    rgba(255, 255, 255, 0.03) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px;
+  --pc-dither-strong: repeating-conic-gradient(
+    rgba(255, 255, 255, 0.055) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px;
+}
+
+/* Scanlines over everything — the CRT these games were played on. */
+body[data-chrome="pixel"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.45;
+  background: repeating-linear-gradient(
+    0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+
+/* Dither the panels. Layered over the flat fill, never replacing it. */
+body[data-chrome="pixel"] .hud-box,
+body[data-chrome="pixel"] .shop-item,
+body[data-chrome="pixel"] .opp-card,
+body[data-chrome="pixel"] .screen-panel,
+body[data-chrome="pixel"] .kit-card,
+body[data-chrome="pixel"] .shop-row,
+body[data-chrome="pixel"] .stat-cell,
+body[data-chrome="pixel"] .tile-box,
+body[data-chrome="pixel"] .play-box,
+body[data-chrome="pixel"] .lobby-players li,
+body[data-chrome="pixel"] .standings li {
+  background-image: var(--pc-dither);
+}
+
+/* --- Window chrome ----------------------------------------------------------
+ * PC-98 programs framed content in titled windows. `.win-bar` is that title
+ * strip: inverted, with the little corner blocks those UIs always carried. */
+
+body[data-chrome="pixel"] .hub-window {
+  border: 1px solid var(--pc-line);
+  background: var(--pc-fill);
+  background-image: var(--pc-dither);
+  box-shadow: var(--pc-drop);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body[data-chrome="pixel"] .win-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  background: var(--accent);
+  color: oklch(0.14 0.03 265);
+  font-family: var(--font-pixel);
+  font-size: 0.5rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--pc-line);
+}
+body[data-chrome="pixel"] .win-bar .win-marks {
+  display: flex;
+  gap: 3px;
+}
+body[data-chrome="pixel"] .win-bar .win-marks i {
+  width: 7px;
+  height: 7px;
+  background: oklch(0.14 0.03 265);
+  opacity: 0.55;
+}
+
+/* Glass chrome: keep the window structural but drop the retro strip. */
+body:not([data-chrome="pixel"]) .win-bar {
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+  color: var(--muted);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 10px 14px;
+}
+body:not([data-chrome="pixel"]) .hub-window {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* --- Selection caret --------------------------------------------------------
+ * Japanese menu UIs mark the focused row with a caret rather than relying on
+ * colour alone. It also gives keyboard users a second, non-colour signal. */
+
+body[data-chrome="pixel"] .kit-card,
+body[data-chrome="pixel"] .shop-row,
+body[data-chrome="pixel"] .stat-cell { padding-left: 26px; }
+
+body[data-chrome="pixel"] .kit-card::before,
+body[data-chrome="pixel"] .shop-row::before {
+  content: '▶';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.5rem;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}
+body[data-chrome="pixel"] .shop-row { position: relative; }
+body[data-chrome="pixel"] .kit-card:hover::before,
+body[data-chrome="pixel"] .kit-card:focus-visible::before,
+body[data-chrome="pixel"] .shop-row:hover::before { opacity: 1; }
+body[data-chrome="pixel"] .kit-card.is-on::before { opacity: 1; color: var(--primary); }
+
+/* Home tiles get the caret under the label when focused/hovered. */
+body[data-chrome="pixel"] .tile .tile-label,
+body[data-chrome="pixel"] .tile-play .tile-label { position: relative; }
+body[data-chrome="pixel"] .tile:hover .tile-label::before,
+body[data-chrome="pixel"] .tile:focus-visible .tile-label::before,
+body[data-chrome="pixel"] .tile-play:hover .tile-label::before {
+  content: '▶';
+  position: absolute;
+  left: -12px;
+  color: var(--accent);
+}
+
+/* --- Corner brackets on the hero preview ------------------------------------- */
+body[data-chrome="pixel"] .hero-screen-frame { background-image: var(--pc-dither); }

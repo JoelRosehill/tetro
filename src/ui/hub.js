@@ -190,7 +190,18 @@
         $('btn-shop-back').addEventListener('click', () => api.showHome());
         $('btn-stats-back').addEventListener('click', () => api.showHome());
       },
-      showHome() { T.Audio.play('click'); paintCoins(); T.Screens.show('home'); },
+      showHome() {
+        T.Audio.play('click');
+        paintCoins();
+        const el = $('home-status');
+        if (el) {
+          const st = P.data.stats || {};
+          el.innerHTML = `EQUIPPED <b>${P.loadout.length}/${P.LOADOUT_MAX}</b>`
+            + ` · ABILITIES <b>${P.data.owned.abilities.length}/${P.CATALOG.abilities.length}</b>`
+            + ` · WINS <b>${st.wins || 0}</b>`;
+        }
+        T.Screens.show('home');
+      },
       showLoadout() { renderLoadout(); T.Screens.show('loadout'); },
       refresh() { paintCoins(); },
     };

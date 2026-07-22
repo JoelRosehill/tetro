@@ -995,7 +995,8 @@ kbd {
 }
 .coin-pill .coin { opacity: 0.8; }
 
-.hub-body { min-height: 0; overflow-y: auto; padding-right: 4px; }
+.hub-window { min-height: 0; display: flex; flex-direction: column; }
+.hub-body { min-height: 0; overflow-y: auto; padding: var(--sp-4); }
 .hub-head { text-align: center; margin-bottom: var(--sp-4); }
 .hub-title {
   font-family: var(--font-display);
@@ -1182,7 +1183,7 @@ kbd {
 .home {
   height: 100dvh;
   display: grid;
-  grid-template-rows: 1fr auto 1fr;
+  grid-template-rows: 1.1fr auto 0.9fr;   /* optically centred, not mathematically */
   align-items: center;
   justify-items: center;
   padding: clamp(16px, 4vh, 48px);
@@ -1213,6 +1214,24 @@ kbd {
   gap: clamp(14px, 3vw, 42px);
   flex-wrap: wrap;
 }
+
+/* A status strip anchors the bottom of the screen the way a PC-98 program
+   always had one, and stops the lower half reading as dead space. */
+.home-status {
+  align-self: start;
+  margin-top: clamp(18px, 4vh, 46px);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: 0.72rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-3);
+  min-width: min(560px, 76vw);
+  justify-content: center;
+  text-align: center;
+}
+.home-status b { color: var(--accent); font-weight: 600; }
 
 .tile, .tile-play {
   display: flex;

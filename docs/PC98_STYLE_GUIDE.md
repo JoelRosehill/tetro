@@ -142,6 +142,57 @@ padding: 6px 8px;
 - Multi-stop gradients on chrome. A flat fill or nothing.
 - Inset bevels of 3px+ (the previous chrome; it reads as noise here)
 
+### 5.1 Dithering
+
+The hardware faked shading by dithering, so that — not a gradient, not noise —
+is how this skin gets texture. A 2px checkerboard laid *over* the flat fill:
+
+```css
+--pc-dither: repeating-conic-gradient(
+  rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px;
+```
+
+Applied via `background-image` to panels, cards, tiles and rows. Keep it at or
+below 3% — it should register as surface, never as pattern.
+
+### 5.2 Scanlines
+
+A fixed 1-in-3px horizontal scanline overlay sits above everything at 45%
+opacity (`body[data-chrome="pixel"]::before`). It is the CRT these games ran
+on. Non-interactive, and it must never make text harder to read.
+
+### 5.3 Window chrome
+
+Content that is "a program" — the loadout, shop and records screens — is framed
+as a titled window:
+
+```html
+<div class="hub-window">
+  <div class="win-bar"><span>SHOP.EXE</span>
+    <span class="win-marks"><i></i><i></i></span></div>
+  <div class="hub-body">…</div>
+</div>
+```
+
+The title bar is a solid `--accent` strip with dark text and two small corner
+blocks. Filenames (`LOADOUT.SYS`, `SHOP.EXE`, `RECORDS.DAT`) are the period
+touch — use them, they cost nothing and sell the era.
+
+**One dominant cyan element per screen.** The window bar is it. Section
+headings inside must hug their text (`display: inline-block`), not run
+full-bleed, or the screen degenerates into stacked bars.
+
+### 5.4 Selection caret
+
+Japanese menu UIs mark the focused row with a caret, not just a colour shift:
+
+```css
+content: '▶';  /* left of the row, --accent, revealed on hover/focus/active */
+```
+
+Rows reserve `padding-left: 26px` for it. This doubles as an accessibility win:
+selection is signalled by shape as well as colour.
+
 ---
 
 ## 6. Controls
@@ -236,6 +287,8 @@ Before shipping a screen, check it against this:
 - [ ] No colour outside the theme tokens
 - [ ] Reduced-motion path exists for every animation
 - [ ] Rule scoped to `body[data-chrome="pixel"]` — glass themes unaffected
+- [ ] Dither present on panels, scanlines over the page
+- [ ] Exactly one dominant cyan element (the window bar)
 - [ ] It looks *quieter* than what it replaced
 
 That last one is the real test. This skin succeeds by subtraction.
