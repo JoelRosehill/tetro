@@ -1337,3 +1337,54 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .home-logo { animation: none; }
 }
+
+/* --- Home tile artwork -------------------------------------------------------
+ * Supplied button art already carries its own frame, so a tile with art drops
+ * the chrome border/fill and just shows the image. Tiles without art keep the
+ * built-in glyph and their frame. */
+
+.tile.has-art .tile-box {
+  background: none;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  width: clamp(72px, 9vw, 104px);
+}
+.tile-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  transition: transform 0.14s var(--ease-spring), filter 0.14s var(--ease);
+}
+.tile.has-art:hover .tile-art { transform: scale(1.06); filter: brightness(1.12); }
+.tile.has-art:active .tile-art { transform: scale(0.97); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-art { transition: none; }
+  .tile.has-art:hover .tile-art { transform: none; }
+}
+
+/* Play has no supplied art, so it gets a frame of its own — it's the primary
+ * action and must not read as the plainest thing beside the ornate icons. */
+.play-box {
+  position: relative;
+  border: 4px solid oklch(0.55 0.22 27);
+  box-shadow:
+    inset 0 0 0 3px oklch(0.72 0.21 30),
+    inset 0 0 0 6px oklch(0.30 0.09 262),
+    var(--pc-drop, 2px 2px 0 rgba(0,0,0,0.55));
+  background: linear-gradient(180deg, oklch(0.52 0.14 250), oklch(0.42 0.13 255));
+}
+.tile-play:hover .play-box { filter: brightness(1.12); }
+.tile-play:active .play-box { transform: translate(2px, 2px); }
+.play-tri {
+  border-left-color: oklch(0.92 0.17 92);
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.45));
+}
+.tile-play.has-art .play-box {
+  border: none;
+  box-shadow: none;
+  background: none;
+}

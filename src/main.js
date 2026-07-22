@@ -981,6 +981,7 @@
     redrawPreviews();
     if (hero) hero.resize();
     applyBrandLogo();
+    applyTileArt();
 
     setLoadProgress(1, 1, 'ready');
     await new Promise((r) => setTimeout(r, 260));   // let the bar reach 100%
@@ -1037,6 +1038,25 @@
     const img = T.Assets.image('brand.logo');
     if (!img) return;
     for (const el of document.querySelectorAll('.brand-logo')) el.src = img.src;
+  }
+
+  /* Home-tile artwork, also swappable (manifest `ui.<key>`). The supplied art
+   * carries its own frame, so the tile sheds its border and dither when an
+   * image lands; tiles without art keep the built-in SVG glyph. */
+  function applyTileArt() {
+    for (const tile of document.querySelectorAll('[data-art]')) {
+      const img = T.Assets.image('ui.' + tile.dataset.art);
+      if (!img) continue;
+      const box = tile.querySelector('.tile-box, .play-box');
+      if (!box) continue;
+      box.innerHTML = '';
+      const el = document.createElement('img');
+      el.src = img.src;
+      el.alt = '';
+      el.className = 'tile-art';
+      box.appendChild(el);
+      tile.classList.add('has-art');
+    }
   }
 
   if (document.readyState === 'loading') {

@@ -16,3 +16,6 @@ node_modules/
 # Raw AI-export source images — keep the processed assets, not the big originals
 assets/**/ChatGPT Image*.png
 assets/**/DALL*.png
+# Full-size button sources; the processed 256px versions in assets/ui/ ship
+assets/*_button.png
+assets/play.png

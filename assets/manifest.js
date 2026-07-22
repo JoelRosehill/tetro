@@ -77,6 +77,14 @@ globalThis.TETRIS_ASSETS = {
   images: {
     // Brand logo (loading screen + menus). Swap this file to rebrand.
     'brand.logo': 'assets/logo.svg',
+    // Home-screen button art. Each image already carries its own frame, so the
+    // tile drops its border when one is present. Missing ones fall back to the
+    // built-in SVG glyphs.
+    'ui.appearance': 'assets/ui/appearance.png',
+    'ui.shop': 'assets/ui/shop.png',
+    'ui.inventory': 'assets/ui/inventory.png',
+    'ui.stats': 'assets/ui/stats.png',
+    'ui.play': 'assets/ui/play.png',
     // Full-screen background for the Retro theme (replaces procedural skyline).
     'bg.retro': 'assets/bg/chatgpt-bg.png',
     // Drifting cloud sprite for the Retro theme's night sky (transparent PNG).
