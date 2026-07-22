@@ -59,6 +59,7 @@
   let session = null;
   let shop = null;
   let opponents = null;
+  let hub = null;                // loadout + shop screens
 
   const input = T.Input();
 
@@ -112,6 +113,7 @@
     T.Hud.reset();
     redrawPreviews();          // clear hold/next leftovers from the last game
     updateMenuBest();
+    if (hub) hub.refresh();
     T.Screens.show('menu');
   }
 
@@ -137,6 +139,9 @@
     scores.list = scores.list.slice(0, 5);
     saveScores();
     T.Hud.setHighScore(scores.best);
+    // Meta reward: coins for the run, so solo play feeds the shop too.
+    T.Profile.earn(st.lines * 8 + Math.floor(st.score / 200));
+    T.Profile.recordMatch(false, st.lines);
 
     const g = game, t = playTime;
     setTimeout(() => {
@@ -342,6 +347,8 @@
     session = T.BotMatch({
       difficulty: settings.botDifficulty,
       playerName: nick,
+      abilities: T.Profile.loadout,       // only what you equipped is on sale
+      onCoins: (n) => T.Profile.earn(n),
       onCountdown: () => {
         T.Screens.cancelCountdown();
         T.Screens.hide();
@@ -527,6 +534,7 @@
     T.Fx.clear();
     T.Hud.reset();
     updateMenuBest();
+    if (hub) hub.refresh();
     T.Screens.show('menu');
   }
 
@@ -587,12 +595,6 @@
 
   function initSettingsUi() {
     const themeSel = $('set-theme');
-    for (const t of T.Themes.list()) {
-      const o = document.createElement('option');
-      o.value = t.id;
-      o.textContent = t.name;
-      themeSel.appendChild(o);
-    }
     themeSel.value = settings.theme;
     themeSel.addEventListener('change', () => {
       settings.theme = themeSel.value;
@@ -608,12 +610,7 @@
     });
 
     const styleSel = $('set-blockstyle');
-    for (const s of T.BlockStyles.list()) {
-      const o = document.createElement('option');
-      o.value = s.id;
-      o.textContent = s.name;
-      styleSel.appendChild(o);
-    }
+    refreshSettingsOptions();
     styleSel.value = settings.blockStyle;
     styleSel.addEventListener('change', () => {
       settings.blockStyle = styleSel.value;
@@ -650,6 +647,38 @@
     bindRange('set-master', 'master');
     bindRange('set-sfx', 'sfx');
     bindRange('set-musicvol', 'music');
+  }
+
+  /* Only owned themes / block skins appear in Settings — the rest live in the
+   * shop until bought. Called again after a purchase so it appears at once. */
+  function refreshSettingsOptions() {
+    const themeSel = $('set-theme'), styleSel = $('set-blockstyle');
+    if (!themeSel || !styleSel) return;
+    const P = T.Profile;
+
+    themeSel.innerHTML = '';
+    for (const t of T.Themes.list()) {
+      if (!P.isOwned('themes', t.id)) continue;
+      const o = document.createElement('option');
+      o.value = t.id; o.textContent = t.name;
+      themeSel.appendChild(o);
+    }
+    if (!P.isOwned('themes', settings.theme)) {
+      settings.theme = 'retro'; saveSettings(); applySettings();
+    }
+    themeSel.value = settings.theme;
+
+    styleSel.innerHTML = '';
+    for (const st of T.BlockStyles.list()) {
+      if (!P.isOwned('blockStyles', st.id)) continue;
+      const o = document.createElement('option');
+      o.value = st.id; o.textContent = st.name;
+      styleSel.appendChild(o);
+    }
+    if (!P.isOwned('blockStyles', settings.blockStyle)) {
+      settings.blockStyle = 'pixel'; saveSettings(); applySettings();
+    }
+    styleSel.value = settings.blockStyle;
   }
 
   function updateMenuBest() {
@@ -814,6 +843,7 @@
       });
     };
     click('btn-settings', () => openSettings('menu'));
+    click('btn-menu-loadout', () => hub.showLoadout());
     click('btn-ready', () => {
       const me = session && session.players.find((x) => x.id === session.you);
       net.send('ready', { ready: !(me && me.ready) });
@@ -857,10 +887,12 @@
       const level = game ? game.state.level : 1;
       T.Renderer.drawBackground(bgTime, level);
 
-      // On the mode-select screen, hide the gameplay stage and run the active
-      // slide's live preview.
-      const inMenu = T.Screens.current === 'menu';
-      document.body.classList.toggle('menu-open', inMenu);
+      // The gameplay stage stays hidden on every out-of-game screen so the
+      // backdrop art reads clean behind the menus.
+      const cur = T.Screens.current;
+      const inMenu = cur === 'menu';
+      document.body.classList.toggle('menu-open',
+        inMenu || cur === 'loadout' || cur === 'shop');
       if (inMenu && hero) {
         hero.step();
         hero.render();
@@ -896,10 +928,19 @@
 
     T.Renderer.setTheme(T.Themes.get(settings.theme));
     T.Renderer.resize();
+    T.Profile.load();
     applySettings();
     initSettingsUi();
     initButtons();
     initHero();
+    hub = T.Hub({
+      onPlay: () => T.Screens.show('menu'),
+      onPurchase: (kind) => {
+        // A newly bought theme/skin becomes selectable immediately.
+        if (kind === 'themes' || kind === 'blockStyles') refreshSettingsOptions();
+      },
+    });
+    hub.init();
     updateMenuBest();
 
     input.attach();
@@ -930,16 +971,69 @@
       if (document.hidden && appState === 'playing' && mode === 'solo') pauseGame();
     });
 
-    // Wait for user-provided assets to load, then dismiss the loading screen.
-    await T.Assets.init(window.TETRIS_ASSETS || {});
+    startLoadingScreen();
+
+    // Wait for user-provided assets, reporting real progress to the loader.
+    await T.Assets.init(window.TETRIS_ASSETS || {}, setLoadProgress);
     T.Renderer.setTheme(T.Themes.get(settings.theme));
     redrawPreviews();
     if (hero) hero.resize();
+    applyBrandLogo();
+
+    setLoadProgress(1, 1, 'ready');
+    await new Promise((r) => setTimeout(r, 260));   // let the bar reach 100%
 
     const ls = $('loading-screen');
     if (ls) ls.classList.add('done');
-    T.Screens.show('menu');
+
+    // Flow: loading → loadout (your kit) → mode select.
+    hub.showLoadout();
     loop.start();
+  }
+
+  // --- Loading screen ---------------------------------------------------------
+  const LOAD_TIPS = [
+    'Hold a piece with C — swap it back on the next drop.',
+    'A Tetris pays 20× a single line. Risk it.',
+    'In battle, cooldowns — not price — stop ability spam.',
+    'Equip your loadout before a match: only equipped abilities go on sale.',
+    'Hard drop with Space for two points a row.',
+    'T-spins beat back-to-back multipliers into your score.',
+  ];
+
+  function startLoadingScreen() {
+    const tip = $('load-tip');
+    if (tip) tip.textContent = LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
+
+    // Drifting tetrominoes behind the logo.
+    const rain = $('load-rain');
+    if (rain && !T.Fx.reduced) {
+      const cols = ['#38d0f8', '#ffd54a', '#ff5c8a', '#8ee36b', '#7b9cff'];
+      for (let i = 0; i < 14; i++) {
+        const el = document.createElement('i');
+        el.style.left = (Math.random() * 100) + '%';
+        el.style.background = cols[i % cols.length];
+        el.style.animationDuration = (5 + Math.random() * 6) + 's';
+        el.style.animationDelay = (-Math.random() * 8) + 's';
+        el.style.transform = `scale(${0.6 + Math.random() * 0.9})`;
+        rain.appendChild(el);
+      }
+    }
+  }
+
+  function setLoadProgress(loaded, total, label) {
+    const pct = total ? Math.round((loaded / total) * 100) : 100;
+    const fill = $('load-fill'), num = $('load-pct'), what = $('load-what');
+    if (fill) fill.style.width = pct + '%';
+    if (num) num.textContent = pct;
+    if (what) what.textContent = label || (loaded >= total ? 'ready' : 'loading assets');
+  }
+
+  /* The logo is a swappable asset: manifest `brand.logo` overrides the file. */
+  function applyBrandLogo() {
+    const img = T.Assets.image('brand.logo');
+    if (!img) return;
+    for (const el of document.querySelectorAll('.brand-logo')) el.src = img.src;
   }
 
   if (document.readyState === 'loading') {

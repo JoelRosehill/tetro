@@ -75,6 +75,8 @@
 
 globalThis.TETRIS_ASSETS = {
   images: {
+    // Brand logo (loading screen + menus). Swap this file to rebrand.
+    'brand.logo': 'assets/logo.svg',
     // Full-screen background for the Retro theme (replaces procedural skyline).
     'bg.retro': 'assets/bg/chatgpt-bg.png',
     // Drifting cloud sprite for the Retro theme's night sky (transparent PNG).

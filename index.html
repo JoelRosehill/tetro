@@ -20,8 +20,13 @@
 </head>
 <body data-chrome="pixel">
   <div id="loading-screen">
-    <div class="loading-spinner"></div>
-    <p class="loading-text">Loading assets…</p>
+    <div class="load-inner">
+      <img id="load-logo" class="brand-logo" src="assets/logo.svg" alt="Tetro" />
+      <div class="load-bar"><span id="load-fill"></span></div>
+      <p class="load-status"><span id="load-pct">0</span>% — <span id="load-what">warming up</span></p>
+      <p class="load-tip" id="load-tip"></p>
+    </div>
+    <div class="load-rain" id="load-rain" aria-hidden="true"></div>
   </div>
 
   <canvas id="bg" aria-hidden="true"></canvas>
@@ -96,6 +101,52 @@
     </main>
   </div>
 
+  <!-- Loadout: your inventory of abilities, shown before mode select -->
+  <div id="screen-loadout" class="screen">
+    <div class="hub">
+      <header class="hub-top">
+        <img class="brand-logo hub-logo" src="assets/logo.svg" alt="Tetro" />
+        <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
+      </header>
+
+      <div class="hub-body">
+        <div class="hub-head">
+          <h2 class="hub-title">Your Loadout</h2>
+          <p class="hub-sub">Pick the abilities you take into battle —
+            <strong id="loadout-count">0/4</strong> equipped</p>
+        </div>
+        <div class="kit-grid" id="loadout-grid"></div>
+      </div>
+
+      <div class="hub-actions">
+        <button id="btn-loadout-shop" class="btn">Shop</button>
+        <button id="btn-loadout-play" class="btn btn-primary">Choose Mode ▸</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop: spend earned coins on abilities, themes and block skins -->
+  <div id="screen-shop" class="screen">
+    <div class="hub">
+      <header class="hub-top">
+        <img class="brand-logo hub-logo" src="assets/logo.svg" alt="Tetro" />
+        <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
+      </header>
+
+      <div class="hub-body">
+        <div class="hub-head">
+          <h2 class="hub-title">Shop</h2>
+          <p class="hub-sub">Earn coins by playing. Clear lines, win matches.</p>
+        </div>
+        <div id="shop-sections" class="shop-sections"></div>
+      </div>
+
+      <div class="hub-actions">
+        <button id="btn-shop-back" class="btn btn-primary">Back</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Overlay screens -->
   <div id="screen-menu" class="screen active">
     <div class="hero">
@@ -115,6 +166,7 @@
       <div class="hero-bottom">
         <div class="hero-dots" id="hero-dots" aria-hidden="true"></div>
         <div class="menu-footer">
+          <button id="btn-menu-loadout" class="btn btn-muted">Loadout</button>
           <button id="btn-settings" class="btn btn-muted">Settings</button>
           <details class="controls">
             <summary>Controls</summary>
@@ -263,6 +315,8 @@
   <script src="src/ui/shop.js"></script>
   <script src="src/ui/opponents.js"></script>
   <script src="src/ui/preview.js"></script>
+  <script src="src/game/profile.js"></script>
+  <script src="src/ui/hub.js"></script>
   <!-- Networking (battle mode) -->
   <script src="src/net/protocol.js"></script>
   <script src="src/net/adapter.js"></script>

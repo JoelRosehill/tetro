@@ -36,8 +36,16 @@
     opts = opts || {};
     const diff = DIFFICULTY[opts.difficulty] || DIFFICULTY.normal;
     const cBase = opts.cBase || 100;
-    const catalog = T.Catalog.buildCatalog(cBase);
     const PAYOUT = T.Catalog.PAYOUT_MULTIPLIER;
+
+    /* The player's equipped loadout limits what THEY can buy mid-match; the
+     * bot always has the full kit so it stays a real opponent. */
+    const catalog = T.Catalog.buildCatalog(cBase);          // bot's full catalog
+    const equipped = Array.isArray(opts.abilities) && opts.abilities.length
+      ? opts.abilities.slice()
+      : Array.from(catalog.keys());
+    const playerCatalog = new Map(
+      Array.from(catalog.entries()).filter(([id]) => equipped.includes(id)));
 
     const players = [
       { id: YOU, name: opts.playerName || 'You' },
@@ -61,7 +69,7 @@
       active: false,
       you: YOU,
       players,
-      catalog: T.Catalog.catalogForClient(catalog),
+      catalog: T.Catalog.catalogForClient(playerCatalog),
       cBase,
       wallet: 0,
       game: null,
@@ -234,6 +242,11 @@
         earned: wallets[id],
       })).sort((a, b) => a.placement - b.placement);
       self.standings = standings;
+      // Meta reward: coins for lines cleared, bonus for the win.
+      if (opts.onCoins) {
+        const me = standings.find((s2) => s2.id === YOU);
+        if (me) opts.onCoins(me.lines * 6 + (me.placement === 1 ? 150 : 30));
+      }
       if (opts.onMatchEnd) opts.onMatchEnd({ standings });
     }
 
@@ -309,7 +322,7 @@
     };
 
     self.purchase = function (abilityId) {
-      const item = catalog.get(abilityId);
+      const item = playerCatalog.get(abilityId);   // equipped-only for the human
       if (!item) return { ok: false, reason: 'unknown_ability' };
       const nonce = 'n' + (effectId) + Math.random().toString(36).slice(2, 6);
       tryPurchase(YOU, abilityId, nonce);

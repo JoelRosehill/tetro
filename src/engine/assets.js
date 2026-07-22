@@ -34,7 +34,8 @@
   const Assets = {
     /* Manifest comes from assets/manifest.js (a plain script so the game can
      * run from file:// where fetch() is blocked). */
-    async init(m) {
+    /* @param onProgress optional (loaded, total) — drives the loading bar. */
+    async init(m, onProgress) {
       manifest = Object.assign(manifest, m || {});
       const jobs = [];
       for (const id in manifest.images) jobs.push(loadImage(id, manifest.images[id]));
@@ -46,7 +47,15 @@
       }
       for (const id in manifest.audio) jobs.push(probeAudio(`sfx.${id}`, manifest.audio[id]));
       if (manifest.music) jobs.push(probeAudio('music', manifest.music));
-      await Promise.all(jobs);
+
+      const total = jobs.length;
+      let loaded = 0;
+      if (onProgress) onProgress(0, total);
+      await Promise.all(jobs.map((p) => p.then((r) => {
+        loaded++;
+        if (onProgress) onProgress(loaded, total);
+        return r;
+      })));
       ready = true;
       listeners.forEach((fn) => fn());
     },

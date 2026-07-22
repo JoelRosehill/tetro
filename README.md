@@ -51,6 +51,27 @@ the file system (the client is dependency-free and runs from `file://`).
 | **Tab** | Cycle attack target (battle) |
 | **V** | Second hold slot, once Grid Expansion is bought |
 
+## Progression: loadout, shop and coins
+
+Between loading and mode-select you land on your **Loadout** — the abilities
+you'll take into battle. You own three to start and can equip up to four of
+six; only equipped abilities go on sale in the in-match shop, so the kit you
+bring is a real decision.
+
+The **Shop** spends coins earned by playing (lines cleared, plus a bonus for
+winning a bot match) on the rest: the remaining abilities, alternate themes,
+and block skins. Anything you haven't bought stays locked — themes and skins
+only appear in Settings once owned.
+
+Progress lives in `localStorage` under `tetris.profile.v1`. Losing it costs
+progress, not a save file: a missing or corrupt record just resets to the
+starter kit.
+
+**Branding is an asset.** The logo is `assets/logo.svg` and is swappable like
+everything else — point `images['brand.logo']` at your own file in
+[assets/manifest.js](assets/manifest.js) and it replaces the logo on the
+loading screen and both hub screens, no code change.
+
 ## Bot Battle (vs computer — no server needed)
 
 Pick **Bot Battle** in the mode selector to play the full battle format against
