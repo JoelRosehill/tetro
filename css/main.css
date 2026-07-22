@@ -1198,14 +1198,19 @@ kbd {
   justify-content: center;
   /* the block wordmark is tall; keep it off the tile labels */
   margin-bottom: clamp(14px, 4vh, 44px);
+  animation: logo-drift 9s ease-in-out infinite alternate;
+}
+@keyframes logo-drift {
+  from { transform: translateX(-6%); }
+  to   { transform: translateX(6%); }
 }
 .home-logo {
   width: min(420px, 60vw);
-  animation: logo-drift 7s ease-in-out infinite alternate;
+  animation: logo-bob 2.4s ease-in-out infinite alternate;
 }
-@keyframes logo-drift {
-  from { transform: translateX(-9%); }
-  to   { transform: translateX(9%); }
+@keyframes logo-bob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-10px); }
 }
 
 /* Five entry points; the middle one is the big Play button. */
@@ -1264,7 +1269,14 @@ kbd {
 .tile-box svg { width: 46%; height: 46%; fill: currentColor; }
 
 .tile:hover, .tile-play:hover { color: var(--ink); transform: translateY(-3px); }
-.tile:hover .tile-box { border-color: var(--accent); background: var(--surface-2); }
+.tile:hover .tile-box,
+.tile:focus-visible .tile-box {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  transform: scale(1.12);
+}
+.tile .tile-box, .tile-play .play-box { transition: transform 0.16s var(--ease-spring), border-color 0.16s var(--ease), background 0.16s var(--ease); }
+.tile-play:not(.has-art):hover .play-box { transform: scale(1.08); }
 .tile:focus-visible .tile-box,
 .tile-play:focus-visible .play-box { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -1337,7 +1349,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-logo { animation: none; }
+  .home-logo, .home-logo-wrap { animation: none; }
 }
 
 /* --- Home tile artwork -------------------------------------------------------
@@ -1360,12 +1372,22 @@ kbd {
   image-rendering: pixelated;
   transition: transform 0.14s var(--ease-spring), filter 0.14s var(--ease);
 }
-.tile.has-art:hover .tile-art { transform: scale(1.06); filter: brightness(1.12); }
-.tile.has-art:active .tile-art { transform: scale(0.97); }
+.tile.has-art:hover .tile-art,
+.tile.has-art:focus-visible .tile-art,
+.tile-play.has-art:hover .tile-art,
+.tile-play.has-art:focus-visible .tile-art {
+  transform: scale(1.16);
+  filter: brightness(1.15) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45));
+}
+.tile.has-art:active .tile-art,
+.tile-play.has-art:active .tile-art { transform: scale(1.04); }
 
 @media (prefers-reduced-motion: reduce) {
   .tile-art { transition: none; }
-  .tile.has-art:hover .tile-art { transform: none; }
+  .tile.has-art:hover .tile-art,
+  .tile-play.has-art:hover .tile-art { transform: none; filter: none; }
+  .tile .tile-box, .tile-play .play-box { transition: none; }
+  .tile:hover .tile-box, .tile-play:not(.has-art):hover .play-box { transform: none; }
 }
 
 /* Play has no supplied art, so it gets a frame of its own — it's the primary

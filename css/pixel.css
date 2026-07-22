@@ -204,9 +204,9 @@ body[data-chrome="pixel"] .opp-name { font-family: var(--font-ui); text-transfor
 body[data-chrome="pixel"] .shop-cost { font-size: 0.5rem; }
 body[data-chrome="pixel"] .shop-item:hover,
 body[data-chrome="pixel"] .opp-card:hover,
-body[data-chrome="pixel"] .kit-card:hover,
-body[data-chrome="pixel"] .tile:hover,
-body[data-chrome="pixel"] .tile-play:hover { transform: none; }
+body[data-chrome="pixel"] .kit-card:hover { transform: none; }
+/* Home tiles keep their grow-on-hover — it's the one place this skin allows
+   scale, because the tiles are illustrated art rather than chrome. */
 body[data-chrome="pixel"] .kit-card.is-on { border-color: var(--primary); }
 body[data-chrome="pixel"] .hero-dot { border-radius: 0; box-shadow: none; }
 
