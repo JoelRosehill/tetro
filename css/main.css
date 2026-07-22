@@ -953,7 +953,7 @@ kbd {
 
 /* --- Hub screens: loadout + shop -------------------------------------------- */
 
-#screen-loadout, #screen-shop {
+#screen-loadout, #screen-shop, #screen-stats {
   display: block;
   padding: 0;
   background:
@@ -1168,3 +1168,153 @@ kbd {
   box-shadow: 0 0 16px color-mix(in oklab, var(--accent, var(--primary)) 40%, transparent);
 }
 .diff-btn:focus-visible { outline: 2px solid var(--accent, var(--primary)); outline-offset: 2px; }
+
+/* --- Home hub (layout follows assets/sketch.png) ----------------------------- */
+
+#screen-home {
+  display: block;
+  padding: 0;
+  background:
+    radial-gradient(120% 70% at 50% 10%, color-mix(in oklab, var(--accent) 10%, transparent), transparent 60%),
+    linear-gradient(180deg, oklch(0.09 0.03 265 / 0.86), oklch(0.08 0.03 265 / 0.94));
+}
+
+.home {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(16px, 4vh, 48px);
+  position: relative;
+}
+
+.home-logo-wrap {
+  align-self: end;
+  overflow: hidden;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.home-logo {
+  width: min(420px, 60vw);
+  animation: logo-drift 7s ease-in-out infinite alternate;
+}
+@keyframes logo-drift {
+  from { transform: translateX(-9%); }
+  to   { transform: translateX(9%); }
+}
+
+/* Five entry points; the middle one is the big Play button. */
+.home-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vw, 42px);
+  flex-wrap: wrap;
+}
+
+.tile, .tile-play {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  color: var(--muted);
+  transition: color 0.16s var(--ease), transform 0.16s var(--ease-spring);
+}
+/* The sketch staggers labels above / below alternate tiles. */
+.tile-up { flex-direction: column-reverse; }
+.tile-down { flex-direction: column; }
+.tile-up, .tile-down { margin-bottom: clamp(10px, 3vh, 34px); }
+
+.tile-box, .play-box {
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--surface) 84%, transparent);
+  border: 1px solid var(--line-strong);
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+.tile-box { width: clamp(56px, 7vw, 76px); aspect-ratio: 1; }
+.tile-box svg { width: 46%; height: 46%; fill: currentColor; }
+
+.tile:hover, .tile-play:hover { color: var(--ink); transform: translateY(-3px); }
+.tile:hover .tile-box { border-color: var(--accent); background: var(--surface-2); }
+.tile:focus-visible .tile-box,
+.tile-play:focus-visible .play-box { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.play-box {
+  width: clamp(88px, 11vw, 122px);
+  aspect-ratio: 1;
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 12%, var(--surface));
+}
+.tile-play { color: var(--ink); }
+.tile-play:hover .play-box { background: color-mix(in oklab, var(--primary) 24%, var(--surface)); }
+.play-tri {
+  width: 0; height: 0;
+  border-left: clamp(22px, 2.8vw, 32px) solid var(--primary);
+  border-top: clamp(15px, 1.9vw, 21px) solid transparent;
+  border-bottom: clamp(15px, 1.9vw, 21px) solid transparent;
+  margin-left: 18%;
+}
+
+.tile-label {
+  font-size: clamp(0.68rem, 1vw, 0.8rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.home-corner {
+  position: absolute;
+  right: clamp(14px, 3vw, 34px);
+  bottom: clamp(14px, 3vh, 30px);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.tile-mini {
+  width: 42px; height: 42px;
+  display: grid; place-items: center;
+  background: color-mix(in oklab, var(--surface) 84%, transparent);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+.tile-mini svg { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; }
+.tile-mini:hover { color: var(--ink); border-color: var(--accent); }
+
+/* --- Global stats ------------------------------------------------------------ */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--sp-2);
+}
+.stat-cell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: color-mix(in oklab, var(--surface) 86%, transparent);
+  border: 1px solid var(--line);
+}
+.stat-cell dt { color: var(--muted); font-size: 0.82rem; }
+.stat-cell dd {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-logo { animation: none; }
+}

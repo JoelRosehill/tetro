@@ -51,6 +51,18 @@ the file system (the client is dependency-free and runs from `file://`).
 | **Tab** | Cycle attack target (battle) |
 | **V** | Second hold slot, once Grid Expansion is bought |
 
+## Home hub
+
+The game opens on a hub laid out from [assets/sketch.png](assets/sketch.png):
+the logo drifting gently left-to-right, and five entry points — **Appearance**,
+**Shop**, a large central **Play**, **Inventory** and **Global Stats** — with
+coins and settings in the corner. Play leads to the mode selector.
+
+The chrome is **PC-98**: flat dark panels, crisp 1px borders, hard 2px offset
+shadows instead of soft blur, inverted title strips, and a tight navy / cyan /
+amber palette. It replaced an earlier chunky-bevel treatment that read as noisy
+by comparison — the point of this skin is restraint.
+
 ## Progression: loadout, shop and coins
 
 Between loading and mode-select you land on your **Loadout** — the abilities

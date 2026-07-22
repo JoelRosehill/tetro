@@ -10,7 +10,7 @@
   const Screens = {
     init() {
       ['menu', 'pause', 'gameover', 'settings', 'countdown', 'lobby', 'standings',
-       'loadout', 'shop'].forEach((id) => {
+       'home', 'loadout', 'shop', 'stats'].forEach((id) => {
         const el = document.getElementById(`screen-${id}`);
         if (el) overlays[id] = el;         // tolerate screens a page doesn't have
       });

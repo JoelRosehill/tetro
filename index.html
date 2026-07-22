@@ -101,6 +101,77 @@
     </main>
   </div>
 
+  <!-- Home hub: logo + the five entry points (see assets/sketch.png) -->
+  <div id="screen-home" class="screen">
+    <div class="home">
+      <div class="home-logo-wrap">
+        <img class="brand-logo home-logo" src="assets/logo.svg" alt="Tetro" />
+      </div>
+
+      <nav class="home-row" aria-label="Main menu">
+        <button class="tile tile-down" id="tile-appearance">
+          <span class="tile-box">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="7" height="14"/><rect x="9" y="1" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg>
+          </span>
+          <span class="tile-label">Appearance</span>
+        </button>
+
+        <button class="tile tile-up" id="tile-shop">
+          <span class="tile-box">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12l-1 10H3z"/><rect x="5" y="1" width="6" height="2"/></svg>
+          </span>
+          <span class="tile-label">Shop</span>
+        </button>
+
+        <button class="tile-play" id="tile-play" aria-label="Play">
+          <span class="play-box"><span class="play-tri"></span></span>
+          <span class="tile-label">Play</span>
+        </button>
+
+        <button class="tile tile-up" id="tile-inventory">
+          <span class="tile-box">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6"/><rect x="9" y="1" width="6" height="6"/><rect x="1" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/></svg>
+          </span>
+          <span class="tile-label">Inventory</span>
+        </button>
+
+        <button class="tile tile-down" id="tile-stats">
+          <span class="tile-box">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="9" width="3" height="6"/><rect x="6" y="5" width="3" height="10"/><rect x="11" y="1" width="3" height="14"/></svg>
+          </span>
+          <span class="tile-label">Global Stats</span>
+        </button>
+      </nav>
+
+      <div class="home-corner">
+        <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
+        <button id="tile-settings" class="tile-mini" aria-label="Settings">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="7" y="1" width="2" height="14"/><rect x="1" y="7" width="14" height="2"/><rect x="3" y="3" width="10" height="10" fill="none" stroke-width="2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global stats -->
+  <div id="screen-stats" class="screen">
+    <div class="hub">
+      <header class="hub-top">
+        <img class="brand-logo hub-logo" src="assets/logo.svg" alt="Tetro" />
+        <div class="coin-pill"><span class="coin">¢</span><span class="coin-amount">0</span></div>
+      </header>
+      <div class="hub-body">
+        <div class="hub-head">
+          <h2 class="hub-title">Global Stats</h2>
+          <p class="hub-sub">Everything you've done so far.</p>
+        </div>
+        <dl class="stat-grid" id="stat-grid"></dl>
+      </div>
+      <div class="hub-actions">
+        <button id="btn-stats-back" class="btn btn-primary">Back</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Loadout: your inventory of abilities, shown before mode select -->
   <div id="screen-loadout" class="screen">
     <div class="hub">
@@ -119,7 +190,7 @@
       </div>
 
       <div class="hub-actions">
-        <button id="btn-loadout-shop" class="btn">Shop</button>
+        <button id="btn-loadout-back" class="btn">Back</button>
         <button id="btn-loadout-play" class="btn btn-primary">Choose Mode ▸</button>
       </div>
     </div>

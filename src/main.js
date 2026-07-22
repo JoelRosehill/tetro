@@ -114,7 +114,7 @@
     redrawPreviews();          // clear hold/next leftovers from the last game
     updateMenuBest();
     if (hub) hub.refresh();
-    T.Screens.show('menu');
+    T.Screens.show('home');
   }
 
   function onGameOver() {
@@ -535,7 +535,7 @@
     T.Hud.reset();
     updateMenuBest();
     if (hub) hub.refresh();
-    T.Screens.show('menu');
+    T.Screens.show('home');
   }
 
   // --- System keys (always active) ------------------------------------------
@@ -843,7 +843,7 @@
       });
     };
     click('btn-settings', () => openSettings('menu'));
-    click('btn-menu-loadout', () => hub.showLoadout());
+    click('btn-menu-loadout', () => hub.showHome());
     click('btn-ready', () => {
       const me = session && session.players.find((x) => x.id === session.you);
       net.send('ready', { ready: !(me && me.ready) });
@@ -892,7 +892,7 @@
       const cur = T.Screens.current;
       const inMenu = cur === 'menu';
       document.body.classList.toggle('menu-open',
-        inMenu || cur === 'loadout' || cur === 'shop');
+        inMenu || cur === 'home' || cur === 'loadout' || cur === 'shop' || cur === 'stats');
       if (inMenu && hero) {
         hero.step();
         hero.render();
@@ -935,6 +935,8 @@
     initHero();
     hub = T.Hub({
       onPlay: () => T.Screens.show('menu'),
+      onAppearance: () => openSettings('home'),
+      bestScore: () => scores.best,
       onPurchase: (kind) => {
         // A newly bought theme/skin becomes selectable immediately.
         if (kind === 'themes' || kind === 'blockStyles') refreshSettingsOptions();
@@ -986,8 +988,9 @@
     const ls = $('loading-screen');
     if (ls) ls.classList.add('done');
 
-    // Flow: loading → loadout (your kit) → mode select.
-    hub.showLoadout();
+    // Flow: loading → home hub → (Play) mode select.
+    T.Screens.show('home');
+    hub.refresh();
     loop.start();
   }
 

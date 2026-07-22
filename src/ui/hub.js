@@ -129,25 +129,70 @@
       paintCoins();
     }
 
+    // --- Global stats --------------------------------------------------------
+    function renderStats() {
+      const st = P.data.stats || {};
+      const rate = st.matches ? Math.round((st.wins / st.matches) * 100) : 0;
+      const rows = [
+        ['Best score', (opts.bestScore ? opts.bestScore() : 0).toLocaleString('en-US')],
+        ['Lines cleared', (st.linesTotal || 0).toLocaleString('en-US')],
+        ['Matches played', st.matches || 0],
+        ['Battles won', st.wins || 0],
+        ['Win rate', rate + '%'],
+        ['Coins earned', P.coins.toLocaleString('en-US')],
+        ['Abilities owned', `${P.data.owned.abilities.length}/${P.CATALOG.abilities.length}`],
+        ['Themes owned', `${P.data.owned.themes.length}/${P.CATALOG.themes.length}`],
+      ];
+      const grid = $('stat-grid');
+      grid.innerHTML = '';
+      for (const [k, v] of rows) {
+        const d = document.createElement('div');
+        d.className = 'stat-cell';
+        d.innerHTML = `<dt>${k}</dt><dd>${v}</dd>`;
+        grid.appendChild(d);
+      }
+      paintCoins();
+    }
+
+    function go(screen) {
+      T.Audio.play('click');
+      if (screen === 'loadout') renderLoadout();
+      else if (screen === 'shop') renderShop();
+      else if (screen === 'stats') renderStats();
+      T.Screens.show(screen);
+    }
+
     const api = {
       init() {
+        // Home tiles (layout follows assets/sketch.png).
+        $('tile-play').addEventListener('click', () => {
+          T.Audio.play('click');
+          if (opts.onPlay) opts.onPlay();
+        });
+        $('tile-shop').addEventListener('click', () => go('shop'));
+        $('tile-inventory').addEventListener('click', () => go('loadout'));
+        $('tile-stats').addEventListener('click', () => go('stats'));
+        $('tile-appearance').addEventListener('click', () => {
+          T.Audio.play('click');
+          if (opts.onAppearance) opts.onAppearance();
+        });
+        $('tile-settings').addEventListener('click', () => {
+          T.Audio.play('click');
+          if (opts.onAppearance) opts.onAppearance();
+        });
+
+        // Everything returns to the hub.
         $('btn-loadout-play').addEventListener('click', () => {
           T.Audio.play('click');
           if (opts.onPlay) opts.onPlay();
         });
-        $('btn-loadout-shop').addEventListener('click', () => {
-          T.Audio.play('click');
-          renderShop();
-          T.Screens.show('shop');
-        });
-        $('btn-shop-back').addEventListener('click', () => {
-          T.Audio.play('click');
-          renderLoadout();
-          T.Screens.show('loadout');
-        });
+        $('btn-loadout-back').addEventListener('click', () => api.showHome());
+        $('btn-shop-back').addEventListener('click', () => api.showHome());
+        $('btn-stats-back').addEventListener('click', () => api.showHome());
       },
+      showHome() { T.Audio.play('click'); paintCoins(); T.Screens.show('home'); },
       showLoadout() { renderLoadout(); T.Screens.show('loadout'); },
-      refresh() { renderLoadout(); paintCoins(); },
+      refresh() { paintCoins(); },
     };
     return api;
   }
