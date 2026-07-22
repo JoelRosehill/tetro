@@ -1244,7 +1244,7 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   background: none;
   border: none;
   padding: 0;
@@ -1257,6 +1257,16 @@ kbd {
 .tile-up { flex-direction: column-reverse; }
 .tile-down { flex-direction: column; }
 .tile-up, .tile-down { margin-bottom: clamp(10px, 3vh, 34px); }
+
+/* The hover scale grows the button into its label, so the label steps out of
+ * the way — away from the button, whichever side it sits on. */
+.tile-label { transition: transform 0.16s var(--ease-spring); }
+.tile-up:hover .tile-label,
+.tile-up:focus-visible .tile-label   { transform: translateY(-7px); }
+.tile-down:hover .tile-label,
+.tile-down:focus-visible .tile-label { transform: translateY(7px); }
+.tile-play:hover .tile-label,
+.tile-play:focus-visible .tile-label { transform: translateY(8px); }
 
 .tile-box, .play-box {
   display: grid;
@@ -1388,6 +1398,10 @@ kbd {
   .tile-play.has-art:hover .tile-art { transform: none; filter: none; }
   .tile .tile-box, .tile-play .play-box { transition: none; }
   .tile:hover .tile-box, .tile-play:not(.has-art):hover .play-box { transform: none; }
+  .tile-label { transition: none; }
+  .tile-up:hover .tile-label,
+  .tile-down:hover .tile-label,
+  .tile-play:hover .tile-label { transform: none; }
 }
 
 /* Play has no supplied art, so it gets a frame of its own — it's the primary
