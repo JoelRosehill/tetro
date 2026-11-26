@@ -1,4 +1,17 @@
-# TETRIS — Neon Arcade + Battle
+<h1 align="center">Tetro</h1>
+
+<p align="center">
+  <em>Modern browser Tetris with neon visuals, procedural sound and a multiplayer battle mode.</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/javascript-es2022-f7df1e?style=flat-square&labelColor=0a0a0a">
+  <img src="https://img.shields.io/badge/runtime-node.js-3c873a?style=flat-square&labelColor=0a0a0a&logo=node.js&logoColor=white">
+  <img src="https://img.shields.io/badge/rendering-canvas%202d-8a8a8a?style=flat-square&labelColor=0a0a0a">
+  <img src="https://img.shields.io/badge/mode-single%20%2B%20multiplayer-c89b6a?style=flat-square&labelColor=0a0a0a">
+</p>
+
+---
 
 A browser Tetris built for juice: modern guideline rules, neon-glow visuals,
 particle effects, and procedural sound — plus **Battle mode**, a
