@@ -20,3 +20,10 @@ assets/**/DALL*.png
 assets/*_button.png
 assets/play.png
 assets/tetro.png
+
+# Environment files, keep secrets out of git
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
