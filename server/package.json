@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "node ../tests/server.test.js"
+    "test": "node ../tests/run.js"
   },
   "dependencies": {
     "ws": "^8.18.0"
